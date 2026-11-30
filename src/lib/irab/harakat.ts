@@ -22,6 +22,7 @@ const ALIF = 'ا';
 const MAQSURA = 'ى';
 const TA_MARBUTA = 'ة';
 const HAMZA = 'ء';
+const HAMZA_ON_ALIF = 'أ';
 const TATWEEL = 'ـ';
 
 /** Harakat, shadda, sukun, and the dagger alif and its neighbours. */
@@ -85,7 +86,8 @@ export function defaultIndex(letters: Letter[]): number {
  *
  * Tanween fath brings its alif and loses it with the tanween: «كتابٌ» to
  * «كتابًا» and back. No alif after ة, after a hamza that follows an alif
- * («ماءً»), or on a word that already ends in an alif or ى.
+ * («ماءً»), after a hamza seated on an alif («ملجأً»), or on a word that
+ * already ends in an alif or ى.
  */
 export function withVowel(letters: Letter[], index: number, vowel: string | null): Letter[] {
   const out = letters.map((l) => ({ ...l }));
@@ -99,7 +101,7 @@ export function withVowel(letters: Letter[], index: number, vowel: string | null
   if (vowel === FATHATAN && index === out.length - 1) {
     const afterAlif = index > 0 && out[index - 1].base === ALIF;
     const needsSeat = letter.base !== TA_MARBUTA && letter.base !== ALIF && letter.base !== MAQSURA
-      && !(letter.base === HAMZA && afterAlif);
+      && letter.base !== HAMZA_ON_ALIF && !(letter.base === HAMZA && afterAlif);
     if (needsSeat) out.push({ base: ALIF, vowel: null, shadda: false, extra: '' });
   }
   return out;

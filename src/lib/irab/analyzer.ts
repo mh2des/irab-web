@@ -389,11 +389,22 @@ export function mountAnalyzer(root: HTMLElement): void {
     if (reason && teaserLogged !== result) { teaserLogged = result; track('deep_teaser_shown', teaserProps(reason)); }
   }
   /** The card's button: the door to deep, then the same sentence as a deep analysis. */
-  function deepenFromTeaser(reason: R.DeepTeaserReason) {
-    if (!last) return;
+  let deepening = false;
+  async function deepenFromTeaser(reason: R.DeepTeaserReason) {
+    if (!last || deepening) return;
     track('deep_teaser_tapped', teaserProps(reason));
     if (!user.signedIn) { showGate(s.deepAccountTitle, s.deepAccountBody); return; }
-    if (deepSpent() || (!premium() && usage?.deep == null)) { (window as any).IrabPaywall?.show({ reason: 'deep' }); return; }
+    deepening = true;
+    try {
+      // The allowance may still be on its way (a saved result opened first):
+      // the paywall is for a confirmed "no deep left", so read it before deciding.
+      if (!premium() && usage?.deep == null) await refreshUsage();
+    } finally {
+      deepening = false;
+    }
+    if (!last) return;
+    if (deepSpent()) { (window as any).IrabPaywall?.show({ reason: 'deep' }); return; }
+    // Still unknown: the Worker decides, as it does for the switch.
     setMode('deep');
     void run({ text: last.run.text, deep: true, asTyped: false });
   }
@@ -512,7 +523,7 @@ export function mountAnalyzer(root: HTMLElement): void {
     }
     if (t.closest('[data-az-harakat]') && last) { void fixHarakat(); return; }
     const teaser = t.closest<HTMLElement>('[data-teaser]');
-    if (teaser && t.closest('[data-teaser-cta]')) { deepenFromTeaser(teaser.dataset.teaser as R.DeepTeaserReason); return; }
+    if (teaser && t.closest('[data-teaser-cta]')) { void deepenFromTeaser(teaser.dataset.teaser as R.DeepTeaserReason); return; }
     if (teaser && t.closest('[data-teaser-hide]')) {
       track('deep_teaser_dismissed', teaserProps(teaser.dataset.teaser as R.DeepTeaserReason));
       try { localStorage.setItem(TEASER_UNTIL, String(Date.now() + TEASER_SNOOZE_MS)); } catch { /* it comes back early */ }
