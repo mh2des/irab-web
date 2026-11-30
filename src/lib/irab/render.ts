@@ -51,7 +51,7 @@ export function heroHtml(r: IrabResult, s: Strings, caption: string | null, edit
       <div class="az-hero-words" dir="rtl" lang="ar" role="text" aria-label="${esc(r.words.map((w) => w.word).join(' '))}">${words}</div>
       ${editable ? `<div class="az-hero-acts">
         <button type="button" class="iu-pill outline az-edit" data-edit>${I.pencil}<span>${esc(s.edit)}</span></button>
-        <button type="button" class="iu-pill outline az-edit" data-harakat aria-haspopup="dialog">${harakaGlyph}<span>${esc(s.harakat)}</span></button>
+        <button type="button" class="iu-pill outline az-edit" data-az-harakat aria-haspopup="dialog">${harakaGlyph}<span>${esc(s.harakat)}</span></button>
       </div>` : ''}
     </div>`;
 }

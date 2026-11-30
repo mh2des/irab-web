@@ -59,7 +59,7 @@ const back = lang === 'ar' ? I.arrowRight : I.arrowLeft;
     {/* Once per browser, for a visitor without Irab Plus: a bubble over the
         switch, pointing at «معمّق» (filled by the script). */}
     <div class="az-tip" data-tip hidden role="status"></div>
-    <div class="az-switch" data-switch role="radiogroup" aria-label={s.modeSwitchLabel}>
+    <div class="az-switch" data-az-switch role="radiogroup" aria-label={s.modeSwitchLabel}>
       <button type="button" class="az-seg is-on" role="radio" aria-checked="true" data-mode-option="standard">
         <span class="az-seg-head"><span class="az-seg-radio" aria-hidden="true"></span><span class="t-label az-seg-title">{s.modeStandard}</span></span>
         <span class="t-micro az-seg-note" data-standard-note>{s.modeStandardSub}</span>

@@ -50,7 +50,7 @@ export function mountAnalyzer(root: HTMLElement): void {
   const minWords = q('[data-min-words]');
   const submit = q<HTMLButtonElement>('[data-submit]');
   const submitLabel = q('[data-submit-label]');
-  const modeSwitch = q('[data-switch]');
+  const modeSwitch = q('[data-az-switch]');
   const standardNote = q('[data-standard-note]');
   const deepNote = q('[data-deep-note]');
   const plusChip = q('[data-plus-chip]');
@@ -510,7 +510,7 @@ export function mountAnalyzer(root: HTMLElement): void {
       input.focus({ preventScroll: true });
       return;
     }
-    if (t.closest('[data-harakat]') && last) { void fixHarakat(); return; }
+    if (t.closest('[data-az-harakat]') && last) { void fixHarakat(); return; }
     const teaser = t.closest<HTMLElement>('[data-teaser]');
     if (teaser && t.closest('[data-teaser-cta]')) { deepenFromTeaser(teaser.dataset.teaser as R.DeepTeaserReason); return; }
     if (teaser && t.closest('[data-teaser-hide]')) {
