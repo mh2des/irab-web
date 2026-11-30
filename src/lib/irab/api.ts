@@ -37,6 +37,8 @@ export interface IrabResult {
   words: IrabWord[];
   deep?: IrabDeep | null;
   asTyped?: boolean;
+  /** Set by the Worker when the sentence is Quran text: where it is from. */
+  quran?: { surah: number; surahName: string; ayahFrom: number; ayahTo: number } | null;
 }
 
 export type AnalyzeError =
@@ -86,6 +88,14 @@ export function toResult(raw: any, sentence: string): IrabResult {
     words,
     deep,
     asTyped: d.asTyped === true,
+    quran: d.quran && typeof d.quran === 'object' && Number(d.quran.surah) > 0
+      ? {
+          surah: Number(d.quran.surah),
+          surahName: String(d.quran.surahName ?? ''),
+          ayahFrom: Number(d.quran.ayahFrom) || 0,
+          ayahTo: Number(d.quran.ayahTo) || 0,
+        }
+      : null,
   };
 }
 
