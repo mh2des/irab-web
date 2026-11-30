@@ -137,6 +137,77 @@ export function deepHtml(deep: IrabDeep, s: Strings): string {
     </div>`;
 }
 
+// ── Showing the deep analysis to visitors without Irab Plus ──────────────
+// The app's irab_deep_discovery.dart: a card under a standard result, full
+// on a sentence where deep adds the most (a verse, a nested clause, a long
+// sentence), a one-line strip on the rest; and a one-time tip over the switch.
+
+export type DeepTeaserReason = 'quran' | 'clause' | 'long' | 'none';
+
+/**
+ * A clause with a grammatical position («الجملة الفعلية «يطير» في محل نصب
+ * نعت»): the place where «إعراب الجمل» adds the most. Within one clause of
+ * the text, and not «شبه الجملة», a pronoun's «في محل», or a main clause
+ * «لا محل لها».
+ */
+const CLAUSE_SPAN = /(شبه\s+)?(?:ال)?جملة[^.؛،\n]{0,60}?في\s+(?:محل|موضع)/g;
+const TASHKEEL = /[\u064B-\u0652\u0670\u0640]/g;
+
+export function hasNestedClause(text: string): boolean {
+  const plain = String(text ?? '').replace(TASHKEEL, '');
+  for (const m of plain.matchAll(CLAUSE_SPAN)) {
+    if (m[1]) continue;
+    if (m[0].includes('ضمير') || m[0].includes('لا محل')) continue;
+    return true;
+  }
+  return false;
+}
+
+/** Long enough that the sentence-level view is usually worth it. */
+const TEASER_LONG_WORDS = 6;
+
+/** The strongest reason a standard result is worth a deeper look. */
+export function deepTeaserReason(r: IrabResult): DeepTeaserReason {
+  if (r.quran) return 'quran';
+  if (r.words.some((w) => hasNestedClause(w.irab) || hasNestedClause(w.details))) return 'clause';
+  if (r.explanation && hasNestedClause(r.explanation)) return 'clause';
+  return wordCount(r.originalSentence) >= TEASER_LONG_WORDS ? 'long' : 'none';
+}
+
+export function deepTeaserHtml(reason: DeepTeaserReason, s: Strings, guest: boolean): string {
+  const close = `<button type="button" class="iu-icon-btn az-teaser-x" data-teaser-hide aria-label="${esc(s.teaserHide)}" title="${esc(s.teaserHide)}">${I.x}</button>`;
+  if (reason === 'none') {
+    return `
+      <div class="az-teaser-strip" data-teaser="none">
+        <button type="button" class="az-teaser-strip-go" data-teaser-cta>${I.layers}<span class="t-label">${esc(s.teaserStrip)}</span>${I.chevronLeft.replace('<svg', '<svg class="flip-ltr"')}</button>
+        ${close}
+      </div>`;
+  }
+  const row = (icon: string, title: string, question: string) => `
+    <div class="az-teaser-row">${icon}
+      <div><p class="t-label c-1">${esc(title)}</p><p class="t-caption c-2">${esc(question)}</p></div>
+      <span class="az-teaser-lock">${I.lock}</span>
+    </div>`;
+  return `
+    <section class="iu-card az-teaser" data-teaser="${reason}">
+      <header>
+        <span class="az-teaser-icon">${I.layers}</span>
+        <div><h3 class="t-title c-1">${esc(reason === 'quran' ? s.teaserTitleAyah : s.teaserTitle)}</h3><p class="t-body-s c-2">${esc(s.teaserSub)}</p></div>
+        ${close}
+      </header>
+      ${row(I.branch, s.deepClauses, s.teaserClausesQ)}
+      ${row(I.route, s.deepReadings, s.teaserReadingsQ)}
+      ${row(I.book, s.teaserMorphRule, s.teaserMorphRuleQ)}
+      <button type="button" class="iu-btn primary block az-teaser-go" data-teaser-cta>${esc(s.teaserCta)}${I.crown}</button>
+      <p class="t-caption c-3 az-teaser-note">${esc(guest ? s.teaserNoteGuest : s.teaserNote)}</p>
+    </section>`;
+}
+
+/** The one-time bubble over the switch, pointing at «معمّق». Any tap closes it. */
+export function deepTipHtml(s: Strings): string {
+  return `<button type="button" class="az-tip-bubble" data-tip-close><span class="t-body-s">${esc(s.deepTip)}</span><span class="t-label az-tip-ok">${esc(s.deepTipOk)}</span></button>`;
+}
+
 export function analyzingHtml(text: string, deep: boolean, s: Strings): string {
   const steps = deep ? [s.steps[0], s.steps[1], s.stepDeep, s.steps[2]] : s.steps;
   return `

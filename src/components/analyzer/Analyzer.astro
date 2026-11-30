@@ -56,6 +56,9 @@ const back = lang === 'ar' ? I.arrowRight : I.arrowLeft;
     {/* «إعراب | معمّق»: two options, each with its own border and radio mark
         (the app's IrabModeSwitch). The standard one carries today's
         allowance for a free account. */}
+    {/* Once per browser, for a visitor without Irab Plus: a bubble over the
+        switch, pointing at «معمّق» (filled by the script). */}
+    <div class="az-tip" data-tip hidden role="status"></div>
     <div class="az-switch" data-switch role="radiogroup" aria-label={s.modeSwitchLabel}>
       <button type="button" class="az-seg is-on" role="radio" aria-checked="true" data-mode-option="standard">
         <span class="az-seg-head"><span class="az-seg-radio" aria-hidden="true"></span><span class="t-label az-seg-title">{s.modeStandard}</span></span>
@@ -182,6 +185,51 @@ const back = lang === 'ar' ? I.arrowRight : I.arrowLeft;
   /* «كلمتان على الأقل» at the start of the word-count row while one word is typed. */
   .iu-analyzer .az-min-words { margin-inline-end: auto; }
   .iu-analyzer .az-quota { margin-top: 14px; text-align: center; }
+
+  /* The tip: the page's ink as a bubble, its arrow over «معمّق» (the second
+     option, so a quarter in from the end). */
+  .iu-analyzer .az-tip { position: relative; margin-top: 14px; }
+  .iu-analyzer .az-tip + .az-switch { margin-top: 8px; }
+  .iu-analyzer .az-tip-bubble {
+    display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 11px 14px; border: 0; border-radius: 14px; cursor: pointer;
+    background: var(--iu-text); color: var(--iu-card); text-align: start; font: inherit;
+  }
+  .iu-analyzer .az-tip-bubble .t-body-s { flex: 1; line-height: 1.6; }
+  .iu-analyzer .az-tip-ok { flex: none; color: var(--iu-primary-soft); padding-top: 2px; }
+  .iu-analyzer .az-tip::after {
+    content: ''; position: absolute; top: 100%; inset-inline-end: 25%; margin-inline-end: -8px;
+    border: 8px solid transparent; border-bottom: 0; border-top-color: var(--iu-text);
+  }
+  .iu-analyzer .az-tip-bubble:focus-visible { outline: 2px solid var(--iu-primary); outline-offset: 2px; }
+
+  /* The deep card under a standard result, and its one-line form. */
+  .iu-analyzer .az-teaser { padding: 16px; border-color: var(--iu-primary); display: flex; flex-direction: column; gap: 8px; }
+  .iu-analyzer .az-teaser header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
+  .iu-analyzer .az-teaser header > div { flex: 1; min-width: 0; }
+  .iu-analyzer .az-teaser-icon { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--iu-primary); color: #fff; }
+  .iu-analyzer .az-teaser-icon svg { width: 20px; height: 20px; }
+  .iu-analyzer .az-teaser-x { flex: none; width: 34px; height: 34px; margin: -4px -6px 0 0; color: var(--iu-text-3); }
+  .iu-analyzer[dir='rtl'] .az-teaser-x { margin: -4px 0 0 -6px; }
+  .iu-analyzer .az-teaser-x svg { width: 18px; height: 18px; }
+  .iu-analyzer .az-teaser-row {
+    display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px;
+    background: color-mix(in srgb, var(--iu-primary-soft) 55%, transparent);
+  }
+  .iu-analyzer .az-teaser-row > svg { flex: none; width: 19px; height: 19px; margin-top: 2px; color: var(--iu-primary); }
+  .iu-analyzer .az-teaser-row > div { flex: 1; min-width: 0; }
+  .iu-analyzer .az-teaser-row p { margin: 0; }
+  .iu-analyzer .az-teaser-lock svg { width: 15px; height: 15px; margin-top: 3px; color: var(--iu-text-3); }
+  .iu-analyzer .az-teaser-go { margin-top: 8px; height: 50px; font-size: 16px; font-weight: 700; }
+  .iu-analyzer .az-teaser-note { text-align: center; margin: 2px 0 0; }
+  .iu-analyzer .az-teaser-strip { display: flex; align-items: center; border-radius: 14px; background: var(--iu-primary-soft); }
+  .iu-analyzer .az-teaser-strip-go {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; background: none; cursor: pointer;
+    color: var(--iu-primary-text); text-align: start; font: inherit; border-radius: 14px;
+  }
+  .iu-analyzer .az-teaser-strip-go .t-label { flex: 1; line-height: 1.5; }
+  .iu-analyzer .az-teaser-strip-go svg { flex: none; width: 18px; height: 18px; color: var(--iu-primary); }
+  .iu-analyzer .az-teaser-strip-go:focus-visible { outline: 2px solid var(--iu-primary); outline-offset: 2px; }
+  .iu-analyzer .az-teaser-strip .az-teaser-x { margin: 0 4px; }
   .iu-analyzer .az-quota-plus { color: var(--iu-primary-text); font-weight: 600; text-decoration: none; border-radius: 4px; }
   .iu-analyzer .az-quota-plus:hover { text-decoration: underline; text-underline-offset: 3px; }
   .iu-analyzer .az-quota-plus:focus-visible { outline: 2px solid var(--iu-primary); outline-offset: 2px; }

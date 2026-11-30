@@ -55,6 +55,7 @@ export function mountAnalyzer(root: HTMLElement): void {
   const deepNote = q('[data-deep-note]');
   const plusChip = q('[data-plus-chip]');
   const bar = q('[data-bar]');
+  const tipEl = q('[data-tip]');
   const micBtn = q<HTMLButtonElement>('[data-mic]');
   const micStatus = q('[data-mic-status]');
   const composerNote = q('[data-composer-note]');
@@ -151,9 +152,32 @@ export function mountAnalyzer(root: HTMLElement): void {
     deepNote.textContent = deepNoteText();
     plusChip.hidden = premium();
   }
+  // The one-time tip over the switch, for a visitor without Irab Plus. It
+  // waits until a returning visitor's account is known, so a subscriber is
+  // never shown it, and counts as seen the first time it shows.
+  const TIP_SEEN = 'irab-deep-tip-seen';
+  const authPending = () => !user.signedIn && maybeSignedIn();
+  let tipShown = false;
+  function maybeShowTip() {
+    if (tipShown || authPending() || premium() || views.compose.hidden) return;
+    try { if (localStorage.getItem(TIP_SEEN) === '1') return; localStorage.setItem(TIP_SEEN, '1'); } catch { return; }
+    tipShown = true;
+    tipEl.innerHTML = R.deepTipHtml(s);
+    tipEl.hidden = false;
+    track('deep_tip_shown', { source: 'web_tool' });
+  }
+  function closeTip(how: string) {
+    if (tipEl.hidden) return;
+    tipEl.hidden = true;
+    tipEl.innerHTML = '';
+    track('deep_tip_dismissed', { source: 'web_tool', how });
+  }
+  tipEl.addEventListener('click', () => closeTip('tip'));
+
   modeSwitch.addEventListener('click', (e) => {
     const opt = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-mode-option]');
     if (!opt) return;
+    closeTip('segment');
     const m = opt.dataset.modeOption as Mode;
     if (m === mode) return;
     track('mode_switch_tapped', { source: 'web_tool', mode: m, premium: premium(), guest: !user.signedIn });
@@ -253,6 +277,7 @@ export function mountAnalyzer(root: HTMLElement): void {
     if (!user.signedIn && (r.deep || r.asTyped)) { accountGate(r); return; }
     if (!user.signedIn && guestUsed() >= GUEST_TRIES && !maybeSignedIn()) { showGate(s.guestTitle, s.guestBody); return; }
     if (!user.signedIn && r.text.length > GUEST_CHARS) { show('compose', false); setNote(s.tooManyChars(GUEST_CHARS)); return; }
+    closeTip('analyze');
     busy = true;
     lastRun = r;
     syncInput();
@@ -334,12 +359,43 @@ export function mountAnalyzer(root: HTMLElement): void {
     const clar = result.additionalClarification?.trim();
     noteEl.innerHTML = clar ? R.clarificationHtml(clar, s) : '';
     noteEl.hidden = !clar;
-    deepEl.innerHTML = result.deep ? R.deepHtml(result.deep, s) : '';
-    deepEl.hidden = !result.deep;
+    renderBelowCards(result);
     sticky.textContent = result.words.map((w) => w.word).join(' ');
     root.querySelectorAll<HTMLElement>('[data-pdf-crown]').forEach((c) => { c.hidden = user.premium; });
     show('result');
     observeHero();
+  }
+
+  // Under the word cards: the deep sections on a deep answer; on a standard
+  // one, for a visitor without Irab Plus, the card that says what deep would
+  // add (the same place). ✕ hides it for a week.
+  const TEASER_UNTIL = 'irab-deep-teaser-until';
+  const TEASER_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+  function teaserSnoozed(): boolean {
+    try { return Date.now() < Number(localStorage.getItem(TEASER_UNTIL) || 0); } catch { return false; }
+  }
+  const teaserProps = (reason: R.DeepTeaserReason) => ({ source: 'web_tool', reason, full: reason !== 'none', guest: !user.signedIn });
+  let teaserLogged: IrabResult | null = null;
+  function renderBelowCards(result: IrabResult) {
+    if (result.deep) {
+      deepEl.innerHTML = R.deepHtml(result.deep, s);
+      deepEl.hidden = false;
+      return;
+    }
+    const show = !authPending() && !premium() && !teaserSnoozed();
+    const reason = show ? R.deepTeaserReason(result) : null;
+    deepEl.innerHTML = reason ? R.deepTeaserHtml(reason, s, !user.signedIn) : '';
+    deepEl.hidden = !reason;
+    if (reason && teaserLogged !== result) { teaserLogged = result; track('deep_teaser_shown', teaserProps(reason)); }
+  }
+  /** The card's button: the door to deep, then the same sentence as a deep analysis. */
+  function deepenFromTeaser(reason: R.DeepTeaserReason) {
+    if (!last) return;
+    track('deep_teaser_tapped', teaserProps(reason));
+    if (!user.signedIn) { showGate(s.deepAccountTitle, s.deepAccountBody); return; }
+    if (deepSpent() || (!premium() && usage?.deep == null)) { (window as any).IrabPaywall?.show({ reason: 'deep' }); return; }
+    setMode('deep');
+    void run({ text: last.run.text, deep: true, asTyped: false });
   }
 
   // The sentence stays in view while the cards scroll (the app's top bar).
@@ -455,6 +511,15 @@ export function mountAnalyzer(root: HTMLElement): void {
       return;
     }
     if (t.closest('[data-harakat]') && last) { void fixHarakat(); return; }
+    const teaser = t.closest<HTMLElement>('[data-teaser]');
+    if (teaser && t.closest('[data-teaser-cta]')) { deepenFromTeaser(teaser.dataset.teaser as R.DeepTeaserReason); return; }
+    if (teaser && t.closest('[data-teaser-hide]')) {
+      track('deep_teaser_dismissed', teaserProps(teaser.dataset.teaser as R.DeepTeaserReason));
+      try { localStorage.setItem(TEASER_UNTIL, String(Date.now() + TEASER_SNOOZE_MS)); } catch { /* it comes back early */ }
+      deepEl.innerHTML = '';
+      deepEl.hidden = true;
+      return;
+    }
     if (t.closest('[data-as-typed]') && last) { void run({ text: last.run.text, deep: false, asTyped: true }); return; }
     if (t.closest('[data-parse-corrected]') && last) { void run({ text: last.run.text, deep: false, asTyped: false }); return; }
     if (t.closest('[data-deep-jump]')) { root.querySelector('#az-deep')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
@@ -630,6 +695,8 @@ export function mountAnalyzer(root: HTMLElement): void {
     }
   } catch { /* ignore */ }
 
+  maybeShowTip();
+
   // Firebase loads only when this browser has signed in before.
   if (maybeSignedIn()) {
     (async () => {
@@ -649,7 +716,8 @@ export function mountAnalyzer(root: HTMLElement): void {
           renderRecent();
           root.querySelectorAll<HTMLElement>('[data-pdf-crown]').forEach((c) => { c.hidden = user.premium; });
           // «أعرب كما كتبتُها» needs an account: offer it now that there is one.
-          if (last) renderCorrection(last.result);
+          if (last) { renderCorrection(last.result); renderBelowCards(last.result); }
+          maybeShowTip();
         });
       } catch { /* the guest path already works */ }
     })();
