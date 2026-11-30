@@ -22,6 +22,8 @@ const dir = lang === 'ar' ? 'rtl' : 'ltr';
 const login = lang === 'ar' ? '/login' : '/en/login';
 const historyHref = lang === 'ar' ? '/history' : '/en/history';
 const pricingHref = lang === 'ar' ? '/pricing' : '/en/pricing';
+const termsHref = lang === 'ar' ? '/terms' : '/en/terms';
+const privacyHref = lang === 'ar' ? '/privacy' : '/en/privacy';
 const fwd = lang === 'ar' ? I.arrowLeft : I.arrowRight;
 const back = lang === 'ar' ? I.arrowRight : I.arrowLeft;
 ---
@@ -81,15 +83,6 @@ const back = lang === 'ar' ? I.arrowRight : I.arrowLeft;
     </p>
     <p class="t-caption c-3 az-hint"><Fragment set:html={I.lightbulb} />{s.tashkeelHint}</p>
 
-    <div class="iu-card az-gate" data-gate hidden role="alert">
-      <h2 class="t-title c-1" data-gate-title></h2>
-      <p class="t-body-s c-2" data-gate-body></p>
-      <div class="az-gate-actions">
-        <a class="iu-btn primary" data-gate-cta href={login}>{s.signIn}</a>
-        <button type="button" class="iu-btn ghost" data-gate-later>{s.later}</button>
-      </div>
-    </div>
-
     <section class="az-recent" data-recent hidden></section>
   </section>
 
@@ -124,6 +117,34 @@ const back = lang === 'ar' ? I.arrowRight : I.arrowLeft;
     <!-- «اسأل الأستاذ»: filled by the script when the teacher is on (lib/teacher/flag.ts) -->
     <div data-teacher-slot hidden></div>
   </section>
+
+  {/* Sign-in, where an account is needed (the free tries used, «أعرب كما
+      كتبتُها»): Google or Apple right here, email on the sign-in page. The
+      sentence is analysed as soon as the visitor is in. */}
+  <dialog class="az-sheet si-sheet" data-signin aria-labelledby={`si-title-${lang}`}>
+    <div class="az-sheet-body">
+      <span class="az-sheet-handle" aria-hidden="true"></span>
+      <button type="button" class="iu-icon-btn az-sheet-close" data-si-close aria-label={s.close}><Fragment set:html={I.x} /></button>
+      <span class="si-mark" aria-hidden="true"><Fragment set:html={I.userRound} /></span>
+      <h2 class="t-title-l c-1" id={`si-title-${lang}`} data-si-title></h2>
+      <p class="t-body-s c-2 si-body" data-si-body></p>
+      <div class="si-providers" data-si-providers>
+        {/* First focus on Google, the quickest way in, not on the close button. */}
+        <button type="button" class="si-btn" data-si-provider="google" autofocus>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          <span>{s.siGoogle}</span>
+        </button>
+        <button type="button" class="si-btn" data-si-provider="apple">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09M12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25"/></svg>
+          <span>{s.siApple}</span>
+        </button>
+        <a class="si-btn si-email" data-si-email href={login}><Fragment set:html={I.mail} /><span>{s.siEmail}</span></a>
+      </div>
+      <p class="si-busy t-label c-2" data-si-busy hidden aria-live="polite"><span class="az-spinner" aria-hidden="true"></span>{s.siWorking}</p>
+      <p class="t-body-s si-msg" data-si-msg hidden role="alert"></p>
+      <p class="t-caption c-3 si-fine">{s.siTermsLead} <a href={termsHref}>{s.siTerms}</a>{s.siAnd}<a href={privacyHref}>{s.siPrivacy}</a>.</p>
+    </div>
+  </dialog>
 
   <!-- A9: the analysis failed -->
   <section data-view="error" class="az-view" hidden>
@@ -234,7 +255,6 @@ const back = lang === 'ar' ? I.arrowRight : I.arrowLeft;
   .iu-analyzer .az-quota-plus:hover { text-decoration: underline; text-underline-offset: 3px; }
   .iu-analyzer .az-quota-plus:focus-visible { outline: 2px solid var(--iu-primary); outline-offset: 2px; }
 
-  .iu-analyzer .az-gate { margin-top: 18px; padding: 18px; display: flex; flex-direction: column; gap: 6px; border-color: var(--iu-primary-soft); }
   .iu-analyzer .az-gate-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
   .iu-analyzer .az-recent { margin-top: 30px; }
@@ -291,6 +311,31 @@ const back = lang === 'ar' ? I.arrowRight : I.arrowLeft;
   }
   .iu-analyzer .az-sheet-handle { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--iu-border-strong); margin-bottom: 12px; }
   .iu-analyzer .az-sheet-close { position: absolute; top: 10px; inset-inline-end: 10px; }
+
+  /* The sign-in sheet: the providers as full-width buttons, email last. */
+  .iu-analyzer .si-sheet[open] { max-width: none; }
+  @media (min-width: 640px) { .iu-analyzer .si-sheet[open] { width: min(440px, calc(100% - 32px)); } }
+  .iu-analyzer .si-mark { align-self: flex-start; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--iu-primary-soft); color: var(--iu-primary); margin: 4px 0 10px; }
+  .iu-analyzer .si-mark svg { width: 22px; height: 22px; }
+  .iu-analyzer .si-body { margin-top: 4px; }
+  .iu-analyzer .si-providers { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+  .iu-analyzer .si-btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 52px; padding: 0 18px;
+    border-radius: 999px; border: 1px solid var(--iu-border-strong); background: var(--iu-card); color: var(--iu-text);
+    font-family: var(--iu-ui); font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none;
+    transition: background-color .15s ease, border-color .15s ease, opacity .15s ease;
+  }
+  .iu-analyzer .si-btn:hover { background: var(--iu-sunken); }
+  .iu-analyzer .si-btn:focus-visible { outline: 2px solid var(--iu-primary); outline-offset: 2px; }
+  .iu-analyzer .si-btn svg { width: 20px; height: 20px; flex: none; }
+  .iu-analyzer .si-email { border-color: transparent; background: var(--iu-primary-soft); color: var(--iu-primary-text); }
+  .iu-analyzer .si-email:hover { background: color-mix(in srgb, var(--iu-primary) 16%, var(--iu-card)); }
+  .iu-analyzer .si-providers.is-busy { opacity: .5; pointer-events: none; }
+  .iu-analyzer .si-busy { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; }
+  .iu-analyzer .si-busy[hidden] { display: none; }
+  .iu-analyzer .si-msg { margin-top: 12px; color: var(--iu-error-text); text-align: center; }
+  .iu-analyzer .si-fine { margin-top: 16px; text-align: center; }
+  .iu-analyzer .si-fine a { color: var(--iu-text-2); text-decoration: underline; text-underline-offset: 3px; }
 
   /* «الحركات»: the word, its letter, the haraka. The words scroll when the
      sentence is long; the button stays in reach. */

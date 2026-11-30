@@ -13,8 +13,13 @@
  *
  * When uid/email are omitted it reads the current Firebase user itself, so most
  * callers just call `window.IrabPaywall?.show()`. On a completed Paddle
- * checkout it shows an "activating" state, polls the entitlement, then reloads
- * (or runs onActivated). For signed-out clickers it routes to login.
+ * checkout it shows an "activating" state, polls the entitlement, then runs
+ * onActivated, or tells the page (a cancelable `irab:plus-activated` event on
+ * window; the analyzer handles it) and reloads only if no page did.
+ *
+ * A signed-out visitor sees the plans first; choosing one takes them to the
+ * sign-in page (create-account mode) and back to this page, where the sheet
+ * reopens on its own and starts the checkout for the plan they chose.
  *
  * Mounted ONCE per page — render it inside each tool component (a page only
  * ever shows one tool), and the init script self-guards against double-mount.
@@ -26,7 +31,9 @@ const { lang = 'ar' } = Astro.props;
 const dir = lang === 'ar' ? 'rtl' : 'ltr';
 const login = lang === 'ar' ? '/login' : '/en/login';
 const pricing = lang === 'ar' ? '/pricing' : '/en/pricing';
-const titleFont = lang === 'ar' ? 'font-arabic-display' : 'font-display';
+// Arabic titles are full phrases: the body face, bold (global.css keeps Aref
+// Ruqaa to the wordmark and labels of two words at most).
+const titleFont = lang === 'ar' ? 'font-arabic font-bold' : 'font-display';
 
 const t = lang === 'ar'
   ? {
@@ -72,11 +79,12 @@ const t = lang === 'ar'
       emailResend: 'أعد إرسال الرابط',
       emailSent: 'أرسلنا الرابط من جديد. تفقّد البريد الوارد ورسائل البريد غير المرغوب فيه.',
       emailNotYet: 'لم يُؤكَّد البريد بعد. افتح الرابط في رسالتنا، ثم اضغط الزر من جديد.',
-      emailOk: 'أُكِّد بريدك. أعد المحاولة الآن.',
+      emailOk: 'أُكِّد بريدك. نُكمل الآن.',
       emailFailed: 'تعذّر ذلك الآن. حاول بعد قليل.',
       tempTitle: 'استخدم بريدًا دائمًا',
       tempBody: 'البريد المؤقت لا يفتح الخطة المجانية. سجّل الدخول بحساب Google أو Apple، أو ببريد دائم.',
       tempCta: 'الدخول بحساب آخر',
+      guestNote: 'ستسجّل الدخول أو تنشئ حسابًا مجانيًا أولًا ليبقى الاشتراك في حسابك، ثم تُكمل الدفع.',
     }
   : {
       eyebrow: 'Irab Plus',
@@ -121,11 +129,12 @@ const t = lang === 'ar'
       emailResend: 'Resend the link',
       emailSent: 'Sent again. Check your inbox and your spam folder.',
       emailNotYet: 'Not confirmed yet. Open the link in our email, then press the button again.',
-      emailOk: 'Your email is confirmed. Try again now.',
+      emailOk: 'Your email is confirmed. Carrying on now.',
       emailFailed: "That didn't work just now. Try again in a moment.",
       tempTitle: 'Use a permanent email',
       tempBody: "Temporary inboxes don't unlock the free plan. Sign in with Google or Apple, or with a permanent email.",
       tempCta: 'Sign in with another account',
+      guestNote: "You'll sign in or create a free account first, so the subscription stays with you, then finish paying.",
     };
 ---
 
@@ -142,7 +151,7 @@ const t = lang === 'ar'
       {/* Left: the pitch */}
       <aside class="pw-aside">
         <span class="pw-eyebrow">
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2l2.4 6.8L21 9l-5.2 4 1.8 7L12 16.6 6.4 20l1.8-7L3 9l6.6-.2z"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>
           {t.eyebrow}
         </span>
         <h2 id="pw-title" data-pw-title class:list={[titleFont, 'pw-title']}>{t.title}</h2>
@@ -196,6 +205,8 @@ const t = lang === 'ar'
           plan and wrote in convinced the payment had failed. Nothing on screen
           told him which account he was looking at.
         */}
+        {/* A signed-out visitor: what happens when they choose a plan. */}
+        <p data-pw-guest class="pw-account pw-guest pw-hidden">{t.guestNote}</p>
         <p data-pw-account class="pw-account pw-hidden">
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
           <span>{t.signedIn}</span>
@@ -315,6 +326,9 @@ const t = lang === 'ar'
   .pw-eyebrow svg { width: 0.95rem; height: 0.95rem; }
 
   .pw-title { margin-top: 1rem; font-size: clamp(1.85rem, 4.2vw, 2.85rem); line-height: 1.06; color: var(--color-ink); }
+  /* Arabic: the body face needs room for its marks and two lines. */
+  [data-pw-root][dir='rtl'] .pw-title { font-size: clamp(1.55rem, 3.6vw, 2.25rem); line-height: 1.4; }
+  [data-pw-root][dir='rtl'] .pw-activating-title { line-height: 1.45; }
   .dark .pw-title { color: var(--color-mist); }
   .pw-body { margin-top: 0.85rem; font-size: 1rem; line-height: 1.65; color: color-mix(in srgb, var(--color-ink) 74%, transparent); }
   .dark .pw-body { color: color-mix(in srgb, var(--color-mist) 74%, transparent); }
@@ -401,6 +415,8 @@ const t = lang === 'ar'
   }
   .dark .pw-account { color: color-mix(in srgb, var(--color-mist) 52%, transparent); }
   .pw-account svg { width: 0.85rem; height: 0.85rem; flex: none; }
+  .pw-guest { line-height: 1.6; max-width: 26rem; margin-inline: auto; }
+  .pw-guest.pw-hidden { display: none; }
   .pw-account-email {
     font-weight: 600; max-width: 16rem;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -473,6 +489,7 @@ const t = lang === 'ar'
 
 <script>
   import { PADDLE_ENABLED } from '../lib/paddle';
+  import { maybeSignedIn } from '../lib/session';
 
   // Self-guard: only the first instance on a page wires up the global API.
   if (!(window as any).IrabPaywall) {
@@ -490,6 +507,7 @@ const t = lang === 'ar'
       const errorEl = root.querySelector<HTMLElement>('[data-pw-error]');
       const accountEl = root.querySelector<HTMLElement>('[data-pw-account]');
       const accountEmailEl = root.querySelector<HTMLElement>('[data-pw-account-email]');
+      const guestEl = root.querySelector<HTMLElement>('[data-pw-guest]');
       const actTitle = q<HTMLElement>('[data-pw-act-title]');
       const actBody = q<HTMLElement>('[data-pw-act-body]');
       const spinner = q<HTMLElement>('[data-pw-spinner]');
@@ -506,6 +524,16 @@ const t = lang === 'ar'
             body: 'Levels 1–2 are free. Subscribe to Irab Plus to unlock every remaining level and curated sentence with the same account on web and mobile.',
           };
 
+      const pdfCopy = lang === 'ar'
+        ? {
+            title: 'تصدير PDF من مزايا إعراب بلس',
+            body: 'صدّر إعراب جملتك تقريرًا مرتّبًا للطباعة والمراجعة، مع كل مزايا إعراب بلس، بالحساب نفسه على الويب والتطبيق.',
+          }
+        : {
+            title: 'PDF export is part of Irab Plus',
+            body: 'Export your i\'rab as a tidy report to print and revise, with everything in Irab Plus, on web and mobile with one account.',
+          };
+
       const deepCopy = lang === 'ar'
         ? {
             title: 'الإعراب المعمّق من مزايا إعراب بلس',
@@ -516,22 +544,29 @@ const t = lang === 'ar'
             body: 'Every clause and its place, other valid readings, morphology and the rule, for every sentence you write. Subscribe to get it with everything in Irab Plus, on web and mobile with one account.',
           };
 
+      type Reason = 'limit' | 'challenges' | 'deep' | 'pdf';
       let onActivated: (() => void) | null = null;
+      let reasonNow: Reason | undefined;
       let passedUid: string | null = null;
       let passedEmail: string | null = null;
 
       function hide() {
+        const wasOpen = !root!.classList.contains('pw-hidden');
         root!.classList.add('pw-hidden');
         document.documentElement.style.removeProperty('overflow');
+        // The tool that opened it lets go of what it was keeping for Plus.
+        if (wasOpen) window.dispatchEvent(new CustomEvent('irab:paywall-closed'));
       }
-      function show(opts?: { uid?: string; email?: string; reason?: 'limit' | 'challenges' | 'deep'; onActivated?: () => void }) {
+      function show(opts?: { uid?: string; email?: string; reason?: Reason; onActivated?: () => void }) {
         track('paywall_shown', { trigger: opts?.reason ?? 'web_upgrade', platform: 'web' });
         openedAt = performance.now();
         onActivated = opts?.onActivated ?? null;
         passedUid = opts?.uid ?? null;
         passedEmail = opts?.email ?? null;
+        reasonNow = opts?.reason;
         const copy = opts?.reason === 'challenges' ? challengeCopy
           : opts?.reason === 'deep' ? deepCopy
+          : opts?.reason === 'pdf' ? pdfCopy
           : { title: defaultTitle, body: defaultBody };
         titleEl.textContent = copy.title;
         bodyEl.textContent = copy.body;
@@ -540,8 +575,10 @@ const t = lang === 'ar'
         // Hidden until an email is actually known, so signed-out visitors and
         // accounts without an email address see nothing rather than a blank label.
         accountEl?.classList.add('pw-hidden');
+        guestEl?.classList.toggle('pw-hidden', maybeSignedIn());
         void currentUser()
           .then((u) => {
+            guestEl?.classList.toggle('pw-hidden', !!u);
             if (!u?.email || !accountEl || !accountEmailEl) return;
             accountEmailEl.textContent = u.email;
             accountEl.classList.remove('pw-hidden');
@@ -563,10 +600,15 @@ const t = lang === 'ar'
       });
 
       // Resolve the current Firebase user (prefer values passed to show()).
+      // A browser that never signed in has none, and loads no Firebase. Else
+      // wait for Firebase to restore the session: right after a page load
+      // currentUser is null even for a signed-in member.
       async function currentUser(): Promise<{ uid: string; email: string | null } | null> {
         if (passedUid) return { uid: passedUid, email: passedEmail };
+        if (!maybeSignedIn()) return null;
         try {
           const { auth } = await import('../lib/firebase');
+          await auth.authStateReady();
           const u = auth.currentUser;
           return u ? { uid: u.uid, email: u.email } : null;
         } catch { return null; }
@@ -593,6 +635,11 @@ const t = lang === 'ar'
         if (unlocked) {
           track('entitlement_confirmed', { store: 'paddle', wait_ms: Math.round(performance.now() - waitStart) });
           if (onActivated) { try { onActivated(); return; } catch { /* fall through */ } }
+          // The page may take it from here (the analyzer runs what was asked
+          // for); otherwise a reload shows the page as a member.
+          const ev = new CustomEvent('irab:plus-activated', { cancelable: true });
+          window.dispatchEvent(ev);
+          if (ev.defaultPrevented) { hide(); return; }
           window.location.reload();
           return;
         }
@@ -652,7 +699,12 @@ const t = lang === 'ar'
             await u.getIdToken(true); // the Worker reads email_verified from the token
             track('email_gate_confirmed', { platform: 'web' });
             emailNote.textContent = es.sOk || '';
-            emailCloseTimer = window.setTimeout(hide, 1400);
+            // The tool that was stopped tries again (the analyzer listens and
+            // takes over the sheet, which may open the plans next: no timer
+            // then). Otherwise the note shows a moment and the sheet closes.
+            const ev = new CustomEvent('irab:email-confirmed', { cancelable: true });
+            window.dispatchEvent(ev);
+            if (!ev.defaultPrevented) emailCloseTimer = window.setTimeout(hide, 1400);
           } else {
             emailNote.textContent = es.sNotYet || '';
           }
@@ -682,12 +734,42 @@ const t = lang === 'ar'
         window.location.href = loginHref;
       });
 
+      // A signed-out visitor who chose a plan: the sign-in page, then back
+      // here, where the sheet reopens and starts that checkout (resumeCheckout).
+      const RESUME = 'irab-pw-resume';
+      const RESUME_TTL = 30 * 60 * 1000;
+      function toSignIn(plan: 'annual' | 'monthly') {
+        try { sessionStorage.setItem(RESUME, JSON.stringify({ plan, reason: reasonNow ?? null, path: location.pathname, at: Date.now() })); } catch { /* they choose again */ }
+        track('purchase_signin_required', { plan: plan === 'annual' ? 'yearly' : 'monthly', trigger: reasonNow ?? 'web_upgrade' });
+        const next = encodeURIComponent(location.pathname + location.search);
+        window.location.href = `${loginHref}${loginHref.includes('?') ? '&' : '?'}mode=up&next=${next}`;
+      }
+      async function resumeCheckout() {
+        let r: { plan?: string; reason?: Reason | null; path?: string; at?: number } | null = null;
+        try { r = JSON.parse(sessionStorage.getItem(RESUME) || 'null'); sessionStorage.removeItem(RESUME); } catch { return; }
+        if (!r || r.path !== location.pathname || Date.now() - (r.at ?? 0) > RESUME_TTL) return;
+        if (!maybeSignedIn()) return; // back without signing in
+        try {
+          const [{ auth }, { fetchMe }] = await Promise.all([import('../lib/firebase'), import('../lib/entitlement')]);
+          await auth.authStateReady();
+          const u = auth.currentUser;
+          if (!u) return;
+          // Irab Plus already (bought in the app): nothing to buy.
+          const me = await fetchMe(u).catch(() => null);
+          if (me?.premium) return;
+          const plan = r.plan === 'monthly' ? 'monthly' : 'annual';
+          track('checkout_resumed', { plan: plan === 'annual' ? 'yearly' : 'monthly', trigger: r.reason ?? 'web_upgrade' });
+          show({ reason: r.reason ?? undefined });
+          root!.querySelector<HTMLButtonElement>(`[data-pw-plan="${plan}"]`)?.click();
+        } catch { /* they open it again themselves */ }
+      }
+
       if (PADDLE_ENABLED) {
         root.querySelectorAll<HTMLButtonElement>('[data-pw-plan]').forEach((btn) => {
           btn.addEventListener('click', async () => {
-            const user = await currentUser();
-            if (!user) { window.location.href = loginHref; return; }
             const plan = btn.dataset.pwPlan === 'monthly' ? 'monthly' : 'annual';
+            const user = await currentUser();
+            if (!user) { toSignIn(plan); return; }
             track('purchase_initiated', { plan: plan === 'annual' ? 'yearly' : 'monthly', store: 'paddle', seconds_open: Math.round((performance.now() - openedAt) / 1000) });
             btn.disabled = true;
             errorEl?.classList.add('pw-hidden');
@@ -717,6 +799,7 @@ const t = lang === 'ar'
       }
 
       (window as any).IrabPaywall = { show, hide, showEmail };
+      if (PADDLE_ENABLED) void resumeCheckout();
     }
   }
 </script>

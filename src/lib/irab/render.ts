@@ -56,7 +56,7 @@ export function heroHtml(r: IrabResult, s: Strings, caption: string | null, edit
     </div>`;
 }
 
-export function correctionHtml(r: IrabResult, s: Strings, canAsTyped: boolean): string {
+export function correctionHtml(r: IrabResult, s: Strings, canAsTyped = true): string {
   const corrected = (r.correctedSentence ?? '').trim();
   const row = (label: string, text: string, cls: string) => `
     <div class="az-corr-row">
@@ -174,7 +174,7 @@ export function deepTeaserReason(r: IrabResult): DeepTeaserReason {
   return wordCount(r.originalSentence) >= TEASER_LONG_WORDS ? 'long' : 'none';
 }
 
-export function deepTeaserHtml(reason: DeepTeaserReason, s: Strings, guest: boolean): string {
+export function deepTeaserHtml(reason: DeepTeaserReason, s: Strings): string {
   const close = `<button type="button" class="iu-icon-btn az-teaser-x" data-teaser-hide aria-label="${esc(s.teaserHide)}" title="${esc(s.teaserHide)}">${I.x}</button>`;
   if (reason === 'none') {
     return `
@@ -199,7 +199,7 @@ export function deepTeaserHtml(reason: DeepTeaserReason, s: Strings, guest: bool
       ${row(I.route, s.deepReadings, s.teaserReadingsQ)}
       ${row(I.book, s.teaserMorphRule, s.teaserMorphRuleQ)}
       <button type="button" class="iu-btn primary block az-teaser-go" data-teaser-cta>${esc(s.teaserCta)}${I.crown}</button>
-      <p class="t-caption c-3 az-teaser-note">${esc(guest ? s.teaserNoteGuest : s.teaserNote)}</p>
+      <p class="t-caption c-3 az-teaser-note">${esc(s.teaserNote)}</p>
     </section>`;
 }
 

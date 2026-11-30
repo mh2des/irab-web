@@ -56,6 +56,10 @@ const whys = [
 
   <Nav lang="en" />
 
+  {/* The page content. While a result is on screen the analyzer hides
+      everything here but itself (lib/irab/analyzer.ts, setFocus). */}
+  <main>
+
   <ArticleHero
     lang="en"
     title="AI Arabic i'rab analyzer"
@@ -89,6 +93,8 @@ const whys = [
   </Section>
 
   <ArticleFaq items={faqs} lang="en" />
+
+  </main>
 
   <Footer lang="en" />
 </BaseLayout>

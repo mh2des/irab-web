@@ -372,6 +372,7 @@ const dir = lang === 'ar' ? 'rtl' : 'ltr';
           doneLead: 'أرسلنا رابط تأكيد إلى',
           doneTail: 'أكّده متى شئت؛ يمكنك المتابعة الآن.',
           doneCta: 'متابعة إلى حسابي',
+          doneCtaBack: 'متابعة',
           resend: 'إعادة إرسال رابط التأكيد',
           resent: 'أعدنا إرسال الرابط.',
           resendFail: 'تعذّر إرسال الرابط الآن. حاول بعد قليل.',
@@ -393,6 +394,7 @@ const dir = lang === 'ar' ? 'rtl' : 'ltr';
           doneLead: 'We sent a confirmation link to',
           doneTail: 'Confirm it whenever you like. You can carry on now.',
           doneCta: 'Continue to my account',
+          doneCtaBack: 'Continue',
           resend: 'Resend the confirmation link',
           resent: 'Link sent again.',
           resendFail: "We couldn't send it right now. Try again shortly.",
@@ -636,7 +638,8 @@ const dir = lang === 'ar' ? 'rtl' : 'ltr';
       doneLead.textContent = T.doneLead;
       doneEmail.textContent = email;
       doneTail.textContent = T.doneTail;
-      doneCta.textContent = T.doneCta;
+      // Back to the page that sent them here, or to their account.
+      doneCta.textContent = dest === account ? T.doneCta : T.doneCtaBack;
       doneCta.href = dest;
       resendBtn.textContent = T.resend;
       swapPanel([doneEl], [seg, panel, resetPanel]);
