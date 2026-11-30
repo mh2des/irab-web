@@ -848,7 +848,12 @@ export function mountAnalyzer(root: HTMLElement): void {
     (async () => {
       try {
         const [{ onAuth }, { fetchMe }] = await Promise.all([import('../auth'), import('../entitlement')]);
+        // Each answer from Firebase supersedes the last: a signed-in answer
+        // still awaiting its token or entitlement stops if a newer one came.
+        let authGen = 0;
         onAuth(async (u) => {
+          const gen = ++authGen;
+          const stale = () => gen !== authGen;
           if (!u) {
             // Signed in on this browser before, not now: a guest again. The
             // marks go too (signed in, Irab Plus), so no page treats this
@@ -864,8 +869,14 @@ export function mountAnalyzer(root: HTMLElement): void {
           user.signedIn = true;
           user.uid = u.uid;
           user.getToken = () => u.getIdToken();
-          try { user.idToken = await u.getIdToken(); } catch { /* retried per request */ }
-          try { const me = await fetchMe(u); user.premium = me?.premium === true; } catch { /* free */ }
+          let token: string | null = null;
+          try { token = await u.getIdToken(); } catch { /* retried per request */ }
+          if (stale()) return;
+          user.idToken = token;
+          let me: Awaited<ReturnType<typeof fetchMe>> = null;
+          try { me = await fetchMe(u); } catch { /* free */ }
+          if (stale()) return;
+          user.premium = me?.premium === true;
           input.maxLength = MEMBER_CHARS;
           if (signin.open) signin.close();
           authSettle();
@@ -925,10 +936,11 @@ export function mountAnalyzer(root: HTMLElement): void {
   });
   // The email confirmed in the sheet's email view: the analysis it stopped goes again.
   let emailBlocked: Run | null = null;
-  window.addEventListener('irab:email-confirmed', () => {
+  window.addEventListener('irab:email-confirmed', (e) => {
     const r = emailBlocked;
     emailBlocked = null;
     if (!r) return;
+    e.preventDefault();
     (window as any).IrabPaywall?.hide();
     void run(r);
   });

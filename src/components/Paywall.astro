@@ -699,9 +699,12 @@ const t = lang === 'ar'
             await u.getIdToken(true); // the Worker reads email_verified from the token
             track('email_gate_confirmed', { platform: 'web' });
             emailNote.textContent = es.sOk || '';
-            // The tool that was stopped tries again (the analyzer listens).
-            window.dispatchEvent(new CustomEvent('irab:email-confirmed'));
-            emailCloseTimer = window.setTimeout(hide, 1400);
+            // The tool that was stopped tries again (the analyzer listens and
+            // takes over the sheet, which may open the plans next: no timer
+            // then). Otherwise the note shows a moment and the sheet closes.
+            const ev = new CustomEvent('irab:email-confirmed', { cancelable: true });
+            window.dispatchEvent(ev);
+            if (!ev.defaultPrevented) emailCloseTimer = window.setTimeout(hide, 1400);
           } else {
             emailNote.textContent = es.sNotYet || '';
           }
