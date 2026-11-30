@@ -12,7 +12,7 @@ import { replaceWords } from './harakat';
 import { teacherEnabled } from '../teacher/flag';
 import { TEACHER } from '../teacher/strings';
 import { getFingerprint, guestUsed, bumpGuestUsed, GUEST_TRIES } from './fingerprint';
-import { maybeSignedIn } from '../session';
+import { maybeSignedIn, rememberSignedIn, forgetSignedIn } from '../session';
 import { addHistory, getHistory, getHistoryItem } from '../history';
 import { guardArabicOnly } from '../../scripts/arabic-only';
 
@@ -60,7 +60,7 @@ export function mountAnalyzer(root: HTMLElement): void {
   const micStatus = q('[data-mic-status]');
   const composerNote = q('[data-composer-note]');
   const recentEl = q('[data-recent]');
-  const gate = q('[data-gate]');
+  const signin = q<HTMLDialogElement>('[data-signin]');
   const sticky = q('[data-sticky]');
   const quota = q('[data-quota]');
   const quotaPlus = q<HTMLAnchorElement>('[data-quota-plus]');
@@ -68,7 +68,8 @@ export function mountAnalyzer(root: HTMLElement): void {
   const user = { signedIn: false, uid: null as string | null, idToken: null as string | null, premium: false, getToken: null as null | (() => Promise<string>) };
   let mode: Mode = 'standard';
   let busy = false;
-  let last: { run: Run; result: IrabResult } | null = null;
+  /** The result on screen, and its id in this browser's history (to reopen it). */
+  let last: { run: Run; result: IrabResult; id?: string } | null = null;
   let lastRun: Run | null = null;
   let usage: UsageStatus | null = null;
   let usageAt = 0; // when usage was last read from the Worker
@@ -77,9 +78,34 @@ export function mountAnalyzer(root: HTMLElement): void {
   const arabic = guardArabicOnly(input, { note: q('[data-arabic-only-note]'), linger: 4500 });
 
   // ── Views ────────────────────────────────────────────────────────────────
+  // The result alone: while an analysis, its result or its error is on
+  // screen, the page around the tool (its header, the text under it) steps
+  // aside, and comes back with the composer. Only inside <main>: the site's
+  // bar and footer stay. Inline display, so no class on the page can win.
+  const focusRoot = root.closest('main');
+  let asideEls: { el: HTMLElement; value: string; priority: string }[] = [];
+  function setFocus(on: boolean) {
+    if (!focusRoot) return;
+    if (!on) {
+      asideEls.forEach(({ el, value, priority }) => {
+        if (value) el.style.setProperty('display', value, priority); else el.style.removeProperty('display');
+      });
+      asideEls = [];
+      return;
+    }
+    if (asideEls.length) return;
+    for (let node: HTMLElement = root; node !== focusRoot && node.parentElement; node = node.parentElement) {
+      for (const el of Array.from(node.parentElement.children) as HTMLElement[]) {
+        if (el === node || /^(SCRIPT|STYLE|TEMPLATE|DIALOG|LINK|META)$/.test(el.tagName) || el.matches('[data-pw-root]')) continue;
+        asideEls.push({ el, value: el.style.getPropertyValue('display'), priority: el.style.getPropertyPriority('display') });
+        el.style.setProperty('display', 'none', 'important');
+      }
+    }
+  }
   function show(view: View, scroll = true) {
     (Object.keys(views) as View[]).forEach((k) => { views[k].hidden = k !== view; });
     sticky.hidden = true;
+    setFocus(view !== 'compose');
     if (scroll) {
       const top = root.getBoundingClientRect().top + window.scrollY - 88;
       if (Math.abs(window.scrollY - top) > 40) window.scrollTo({ top, behavior: 'smooth' });
@@ -174,7 +200,7 @@ export function mountAnalyzer(root: HTMLElement): void {
   }
   tipEl.addEventListener('click', () => closeTip('tip'));
 
-  modeSwitch.addEventListener('click', (e) => {
+  modeSwitch.addEventListener('click', async (e) => {
     const opt = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-mode-option]');
     if (!opt) return;
     closeTip('segment');
@@ -182,10 +208,13 @@ export function mountAnalyzer(root: HTMLElement): void {
     if (m === mode) return;
     track('mode_switch_tapped', { source: 'web_tool', mode: m, premium: premium(), guest: !user.signedIn });
     if (m === 'deep') {
-      // Deep is Irab Plus: a guest is asked to sign in, an account without
-      // it (and with no free deep try) gets the deep paywall.
-      if (!user.signedIn && !maybeSignedIn()) { showGate(s.deepAccountTitle, s.deepAccountBody); return; }
-      if (deepSpent()) { (window as any).IrabPaywall?.show({ reason: 'deep' }); return; }
+      // Deep is Irab Plus. Without it (a guest, or an account with no free
+      // deep try) the Plus sheet opens; a guest signs in when they choose a
+      // plan. The sentence in the box is analysed in depth once Plus is on.
+      await waitForAccount();
+      const text = input.value.trim();
+      const r = { text: R.wordCount(text) >= MIN_WORDS ? text : '', deep: true, asTyped: false };
+      if (!user.signedIn || deepSpent()) { openPlus('deep', r); return; }
     }
     setMode(m);
   });
@@ -227,24 +256,108 @@ export function mountAnalyzer(root: HTMLElement): void {
     track('quota_upgrade_clicked', { source: 'web_tool', remaining: left });
     // A used-up day opens the limit paywall in place; otherwise the pricing page.
     const paywall = (window as any).IrabPaywall;
-    if (left === 0 && paywall) { e.preventDefault(); paywall.show(); }
+    if (left === 0 && paywall) { e.preventDefault(); openPlus('limit', null); }
   });
   document.addEventListener('visibilitychange', () => {
     // Back on the tab: the day may have renewed, or the app used some.
     if (document.visibilityState === 'visible' && Date.now() - usageAt > 60_000) void refreshUsage();
   });
 
-  // ── Gates ────────────────────────────────────────────────────────────────
-  function showGate(title: string, body: string) {
-    gate.querySelector('[data-gate-title]')!.textContent = title;
-    gate.querySelector('[data-gate-body]')!.textContent = body;
-    const cta = gate.querySelector<HTMLAnchorElement>('[data-gate-cta]')!;
-    cta.href = `${loginHref}?next=${encodeURIComponent(location.pathname + location.search)}`;
-    gate.hidden = false;
-    show('compose', false);
-    gate.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  // ── Doors: Irab Plus, and an account ─────────────────────────────────────
+  // What the visitor asked for before a door, so it happens once they are
+  // through: a sentence to analyse after signing in, or once Irab Plus is
+  // on. Kept in this tab (sessionStorage), because signing in by email and
+  // buying as a guest go through the sign-in page and back.
+  const PENDING = 'irab-az-pending';
+  const PENDING_TTL = 30 * 60 * 1000;
+  interface Pending extends Run { needsPlus: boolean; resultId?: string; path: string; at: number }
+  function savePending(r: Run, needsPlus: boolean) {
+    const p: Pending = { text: r.text, deep: r.deep, asTyped: r.asTyped, needsPlus, resultId: last?.id, path: location.pathname, at: Date.now() };
+    try { sessionStorage.setItem(PENDING, JSON.stringify(p)); } catch { /* typed again */ }
   }
-  gate.querySelector('[data-gate-later]')?.addEventListener('click', () => { gate.hidden = true; });
+  function peekPending(): Pending | null {
+    try {
+      const p = JSON.parse(sessionStorage.getItem(PENDING) || 'null') as Pending | null;
+      if (p && p.path === location.pathname && Date.now() - p.at < PENDING_TTL && typeof p.text === 'string') return p;
+      if (p) sessionStorage.removeItem(PENDING);
+    } catch { /* none */ }
+    return null;
+  }
+  function clearPending() {
+    try { sessionStorage.removeItem(PENDING); } catch { /* none */ }
+  }
+
+  // Irab Plus: the sheet with the plans opens first. A guest signs in only
+  // when they choose a plan (the sheet takes them to the sign-in page and
+  // back into checkout), so their request is kept for that trip.
+  let awaitingPlus: Run | null = null;
+  // Whether the sheet on screen is the analyzer's: a purchase made from
+  // another tool's sheet (the teacher's) is left to that tool and the reload.
+  let plusOwned = false;
+  function openPlus(reason: 'deep' | 'limit' | 'pdf', r: Run | null) {
+    awaitingPlus = r;
+    plusOwned = true;
+    if (!user.signedIn) savePending(r ?? { text: '', deep: false, asTyped: false }, true);
+    (window as any).IrabPaywall?.show({ reason });
+  }
+
+  // An account: Google or Apple in this sheet, without leaving the page, or
+  // email on the sign-in page. The sign-in code loads as the sheet opens, so
+  // a tap opens the provider's window at once (Safari allows it only from a tap).
+  const siTitle = q('[data-si-title]');
+  const siBody = q('[data-si-body]');
+  const siProviders = q('[data-si-providers]');
+  const siBusy = q('[data-si-busy]');
+  const siMsg = q('[data-si-msg]');
+  const siEmail = q<HTMLAnchorElement>('[data-si-email]');
+  type AuthModule = typeof import('../auth');
+  let authMod: AuthModule | null = null;
+  let authLoading: Promise<AuthModule> | null = null;
+  const loadAuth = () => (authLoading ??= import('../auth').then((m) => (authMod = m)));
+  let siReason = '';
+  function setSiBusy(on: boolean) {
+    siProviders.classList.toggle('is-busy', on);
+    siBusy.hidden = !on;
+  }
+  function openSignIn(reason: 'guest_limit' | 'as_typed', r: Run | null) {
+    if (r) savePending(r, false);
+    siReason = reason;
+    siTitle.textContent = reason === 'as_typed' ? s.asTypedAccountTitle : s.guestTitle;
+    siBody.textContent = reason === 'as_typed' ? s.asTypedAccountBody : s.guestBody;
+    siEmail.href = `${loginHref}?mode=up&next=${encodeURIComponent(location.pathname + location.search)}`;
+    siMsg.hidden = true;
+    setSiBusy(false);
+    void loadAuth().catch(() => { /* the email way still works */ });
+    if (!signin.open) signin.showModal();
+    track('signin_sheet_shown', { source: 'web_tool', reason });
+  }
+  signin.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t === signin || t.closest('[data-si-close]')) { signin.close(); return; }
+    if (t.closest('[data-si-email]')) { track('signin_email_chosen', { source: 'web_tool', reason: siReason }); return; }
+    const btn = t.closest<HTMLButtonElement>('[data-si-provider]');
+    if (!btn || siProviders.classList.contains('is-busy')) return;
+    const provider = btn.dataset.siProvider === 'apple' ? 'Apple' : 'Google';
+    const go = (m: AuthModule) => (provider === 'Apple' ? m.signInApple() : m.signInGoogle());
+    const attempt = authMod ? go(authMod) : loadAuth().then(go);
+    siMsg.hidden = true;
+    setSiBusy(true);
+    track('signin_started', { source: 'web_tool', provider: provider.toLowerCase(), reason: siReason });
+    attempt.then(() => {
+      rememberSignedIn();
+      track('signin_completed', { source: 'web_tool', provider: provider.toLowerCase(), reason: siReason });
+      signin.close();
+      // The account arrives through onAuth, which then runs the kept request.
+      startAuth();
+    }).catch((err: any) => {
+      setSiBusy(false);
+      const code = String(err?.code || '');
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+      console.error('[irab-auth]', code || err);
+      siMsg.textContent = (authMod && code ? authMod.authError(code, lang, provider) : '') || s.siFailed;
+      siMsg.hidden = false;
+    });
+  });
 
   // ── Analyzing (A3) ───────────────────────────────────────────────────────
   let stepTimers: number[] = [];
@@ -264,19 +377,21 @@ export function mountAnalyzer(root: HTMLElement): void {
   function stopSteps() { stepTimers.forEach(clearTimeout); stepTimers = []; }
 
   // ── Running an analysis ──────────────────────────────────────────────────
-  // A guest asked for what needs an account: «as typed» needs a free one,
-  // deep analysis Irab Plus.
-  const accountGate = (r: Run) => r.asTyped
-    ? showGate(s.asTypedAccountTitle, s.asTypedAccountBody)
-    : showGate(s.deepAccountTitle, s.deepAccountBody);
-
   async function run(r: Run) {
     if (busy) return;
-    gate.hidden = true;
     setNote('');
-    if (!user.signedIn && (r.deep || r.asTyped)) { accountGate(r); return; }
-    if (!user.signedIn && guestUsed() >= GUEST_TRIES && !maybeSignedIn()) { showGate(s.guestTitle, s.guestBody); return; }
+    if (authPending()) {
+      // A returning visitor whose account is still loading is not a guest.
+      busy = true;
+      try { await waitForAccount(); } finally { busy = false; }
+    }
+    // What needs more than a guest has: deep is Irab Plus (the plans first),
+    // «as typed» and more tries need a free account (sign-in, then it runs).
+    if (!user.signedIn && r.deep) { openPlus('deep', r); return; }
+    if (!user.signedIn && r.asTyped) { openSignIn('as_typed', r); return; }
+    if (!user.signedIn && guestUsed() >= GUEST_TRIES) { openSignIn('guest_limit', r); return; }
     if (!user.signedIn && r.text.length > GUEST_CHARS) { show('compose', false); setNote(s.tooManyChars(GUEST_CHARS)); return; }
+    clearPending();
     closeTip('analyze');
     busy = true;
     lastRun = r;
@@ -296,27 +411,32 @@ export function mountAnalyzer(root: HTMLElement): void {
         renderQuota();
       }
       track('irab_completed', { source: 'web_tool', word_count: result.words.length, latency_ms: Math.round(performance.now() - started), signed_in: user.signedIn, depth: r.deep ? 'deep' : 'standard' });
+      let id: string | undefined;
       try {
-        addHistory({
+        id = addHistory({
           kind: 'analyze', uid: user.uid || 'anon', sentence: r.text,
           vocalized: result.vocalizedSentence, meaning: result.meaning ?? undefined,
           wordCount: result.words.length, data: result,
-        });
+        }).id;
       } catch { /* history is best-effort */ }
-      renderResult(result, r);
+      renderResult(result, r, id);
     } catch (e) {
       const kind = e instanceof AnalyzeFailure ? e.reason.kind : 'failed';
       track('irab_failed', { source: 'web_tool', reason: kind });
-      if (kind === 'guest_limit') showGate(s.guestTitle, s.guestBody);
-      else if (kind === 'account_required') accountGate(r);
+      if (kind === 'guest_limit') { show('compose'); openSignIn('guest_limit', r); }
+      else if (kind === 'account_required') { show('compose'); if (r.deep) openPlus('deep', r); else openSignIn('as_typed', r); }
       else if (kind === 'daily_limit') {
         // The Worker is the authority: the day is used (in this browser or network too).
         if (usage?.standard) { usage.standard.remaining = 0; renderQuota(); } else void refreshUsage();
         show('compose');
-        (window as any).IrabPaywall?.show();
+        openPlus('limit', r);
       }
-      else if (kind === 'deep_locked') { show('compose'); (window as any).IrabPaywall?.show({ reason: 'deep' }); }
-      else if (kind === 'email') show('compose');
+      else if (kind === 'deep_locked') {
+        if (usage) usage.deep = 0;
+        show('compose');
+        openPlus('deep', r);
+      }
+      else if (kind === 'email') { show('compose'); emailBlocked = r; }
       else if (kind === 'too_short') { show('compose'); setNote(s.tooShort); }
       else if (kind === 'too_long') { show('compose'); setNote(user.signedIn ? s.tooLong(MAX_WORDS) : s.tooManyChars(GUEST_CHARS)); }
       else if (kind === 'not_arabic') { show('compose'); setNote(s.arabicOnly); }
@@ -343,11 +463,11 @@ export function mountAnalyzer(root: HTMLElement): void {
   function renderCorrection(result: IrabResult) {
     correctionEl.innerHTML = result.asTyped
       ? R.asTypedHtml(s)
-      : isCorrected(result) ? R.correctionHtml(result, s, user.signedIn) : '';
+      : isCorrected(result) ? R.correctionHtml(result, s) : '';
     correctionEl.hidden = !correctionEl.innerHTML.trim();
   }
-  function renderResult(result: IrabResult, r: Run) {
-    last = { run: r, result };
+  function renderResult(result: IrabResult, r: Run, id?: string) {
+    last = { run: r, result, id };
     const corrected = isCorrected(result);
     renderCorrection(result);
     const caption = corrected ? s.afterCorrection : (R.isVocalized(result.words) ? s.withTashkeel : null);
@@ -361,7 +481,7 @@ export function mountAnalyzer(root: HTMLElement): void {
     noteEl.hidden = !clar;
     renderBelowCards(result);
     sticky.textContent = result.words.map((w) => w.word).join(' ');
-    root.querySelectorAll<HTMLElement>('[data-pdf-crown]').forEach((c) => { c.hidden = user.premium; });
+    root.querySelectorAll<HTMLElement>('[data-pdf-crown]').forEach((c) => { c.hidden = premium(); });
     show('result');
     observeHero();
   }
@@ -384,7 +504,7 @@ export function mountAnalyzer(root: HTMLElement): void {
     }
     const show = !authPending() && !premium() && !teaserSnoozed();
     const reason = show ? R.deepTeaserReason(result) : null;
-    deepEl.innerHTML = reason ? R.deepTeaserHtml(reason, s, !user.signedIn) : '';
+    deepEl.innerHTML = reason ? R.deepTeaserHtml(reason, s) : '';
     deepEl.hidden = !reason;
     if (reason && teaserLogged !== result) { teaserLogged = result; track('deep_teaser_shown', teaserProps(reason)); }
   }
@@ -393,7 +513,8 @@ export function mountAnalyzer(root: HTMLElement): void {
   async function deepenFromTeaser(reason: R.DeepTeaserReason) {
     if (!last || deepening) return;
     track('deep_teaser_tapped', teaserProps(reason));
-    if (!user.signedIn) { showGate(s.deepAccountTitle, s.deepAccountBody); return; }
+    const r = { text: last.run.text, deep: true, asTyped: false };
+    if (!user.signedIn) { openPlus('deep', r); return; }
     deepening = true;
     try {
       // The allowance may still be on its way (a saved result opened first):
@@ -403,10 +524,10 @@ export function mountAnalyzer(root: HTMLElement): void {
       deepening = false;
     }
     if (!last) return;
-    if (deepSpent()) { (window as any).IrabPaywall?.show({ reason: 'deep' }); return; }
+    if (deepSpent()) { openPlus('deep', r); return; }
     // Still unknown: the Worker decides, as it does for the switch.
     setMode('deep');
-    void run({ text: last.run.text, deep: true, asTyped: false });
+    void run(r);
   }
 
   // The sentence stays in view while the cards scroll (the app's top bar).
@@ -538,7 +659,7 @@ export function mountAnalyzer(root: HTMLElement): void {
     const recent = t.closest<HTMLElement>('[data-recent]');
     if (recent) {
       const item = getHistoryItem(recent.dataset.recent!);
-      if (item?.data) { input.value = item.sentence; syncInput(); renderResult(item.data as IrabResult, { text: item.sentence, deep: false, asTyped: false }); }
+      if (item?.data) { input.value = item.sentence; syncInput(); renderResult(item.data as IrabResult, { text: item.sentence, deep: false, asTyped: false }, item.id); }
     }
   });
 
@@ -605,11 +726,7 @@ export function mountAnalyzer(root: HTMLElement): void {
   root.querySelectorAll<HTMLButtonElement>('[data-pdf]').forEach((btn) => btn.addEventListener('click', () => {
     if (!last) return;
     // PDF export is an Irab Plus feature, as in the app and on /pricing.
-    if (!user.premium) {
-      if (user.signedIn) (window as any).IrabPaywall?.show();
-      else showGate(s.guestTitle, s.guestBody);
-      return;
-    }
+    if (!premium()) { openPlus('pdf', null); return; }
     track('irab_shared', { source: 'web_tool', kind: 'pdf' });
     void busyButton(btn, async () => (await import('./export')).downloadReport(last!.result, s, lang));
   }));
@@ -699,39 +816,132 @@ export function mountAnalyzer(root: HTMLElement): void {
     if (item && item.kind === 'analyze' && item.data) {
       input.value = item.sentence;
       syncInput();
-      renderResult(item.data as IrabResult, { text: item.sentence, deep: false, asTyped: false });
+      renderResult(item.data as IrabResult, { text: item.sentence, deep: false, asTyped: false }, item.id);
     } else {
       const prefill = params.get('s');
       if (prefill) { input.value = prefill.slice(0, MEMBER_CHARS); arabic.sanitize(); syncInput(); }
     }
   } catch { /* ignore */ }
 
-  maybeShowTip();
-
-  // Firebase loads only when this browser has signed in before.
-  if (maybeSignedIn()) {
+  // ── The account ──────────────────────────────────────────────────────────
+  // Firebase loads only when this browser has signed in before, or when the
+  // visitor signs in from the sheet. authReady settles on the first answer.
+  let authStarted = false;
+  let authSettle!: () => void;
+  const authReady = new Promise<void>((ok) => { authSettle = ok; });
+  if (!maybeSignedIn()) authSettle();
+  function waitForAccount(): Promise<unknown> {
+    if (!authPending()) return Promise.resolve();
+    return Promise.race([authReady, new Promise((ok) => window.setTimeout(ok, 5000))]);
+  }
+  function refreshAccountUi() {
+    renderQuota();
+    root.querySelectorAll<HTMLElement>('[data-pdf-crown]').forEach((c) => { c.hidden = premium(); });
+    if (premium()) closeTip('plus');
+    if (last) { renderCorrection(last.result); renderBelowCards(last.result); }
+    renderRecent();
+    maybeShowTip();
+  }
+  function startAuth() {
+    if (authStarted) return;
+    authStarted = true;
     (async () => {
       try {
         const [{ onAuth }, { fetchMe }] = await Promise.all([import('../auth'), import('../entitlement')]);
         onAuth(async (u) => {
-          if (!u) return;
+          if (!u) {
+            // Signed in on this browser before, not now: a guest again. The
+            // marks go too (signed in, Irab Plus), so no page treats this
+            // visitor as a member.
+            Object.assign(user, { signedIn: false, uid: null, idToken: null, premium: false, getToken: null });
+            usage = null;
+            if (maybeSignedIn()) forgetSignedIn();
+            input.maxLength = GUEST_CHARS;
+            authSettle();
+            refreshAccountUi();
+            return;
+          }
           user.signedIn = true;
           user.uid = u.uid;
           user.getToken = () => u.getIdToken();
           try { user.idToken = await u.getIdToken(); } catch { /* retried per request */ }
           try { const me = await fetchMe(u); user.premium = me?.premium === true; } catch { /* free */ }
-          renderSwitch();
-          void refreshUsage();
           input.maxLength = MEMBER_CHARS;
-          gate.hidden = true;
-          renderRecent();
-          root.querySelectorAll<HTMLElement>('[data-pdf-crown]').forEach((c) => { c.hidden = user.premium; });
-          // «أعرب كما كتبتُها» needs an account: offer it now that there is one.
-          if (last) { renderCorrection(last.result); renderBelowCards(last.result); }
-          maybeShowTip();
+          if (signin.open) signin.close();
+          authSettle();
+          refreshAccountUi();
+          void refreshUsage();
+          resumePending();
         });
-      } catch { /* the guest path already works */ }
+      } catch { authSettle(); /* the guest path already works */ }
     })();
   }
+
+  /** Back through a door (signed in, or Plus already on): what was asked for. */
+  function resumePending() {
+    const p = peekPending();
+    if (!p) return;
+    if (p.needsPlus && !premium()) {
+      // Waiting for checkout (the Plus sheet reopens it after sign-in).
+      awaitingPlus = { text: p.text, deep: p.deep, asTyped: p.asTyped };
+      plusOwned = true;
+      return;
+    }
+    clearPending();
+    if (p.deep) setMode('deep');
+    if (R.wordCount(p.text) < MIN_WORDS) return;
+    input.value = p.text;
+    syncInput();
+    void run({ text: p.text, deep: p.deep, asTyped: p.asTyped });
+  }
+
+  // Irab Plus has just been bought on this page: show it everywhere, then do
+  // what the visitor asked for before the sheet. Handled here, so the sheet
+  // does not reload the page (components/Paywall.astro).
+  window.addEventListener('irab:plus-activated', (e) => {
+    if (!plusOwned) return;
+    e.preventDefault();
+    plusOwned = false;
+    user.premium = true;
+    if (usage) usage.premium = true;
+    const kept = peekPending();
+    const r = awaitingPlus ?? (kept?.needsPlus ? { text: kept.text, deep: kept.deep, asTyped: kept.asTyped } : null);
+    awaitingPlus = null;
+    clearPending();
+    (window as any).IrabPaywall?.hide();
+    refreshAccountUi();
+    if (!r) return;
+    if (r.deep) setMode('deep');
+    if (R.wordCount(r.text) < MIN_WORDS) return;
+    input.value = r.text;
+    syncInput();
+    void run(r);
+  });
+  // The sheet closed without a purchase: nothing is kept for Plus any more.
+  window.addEventListener('irab:paywall-closed', () => {
+    plusOwned = false;
+    awaitingPlus = null;
+    if (peekPending()?.needsPlus) clearPending();
+  });
+  // The email confirmed in the sheet's email view: the analysis it stopped goes again.
+  let emailBlocked: Run | null = null;
+  window.addEventListener('irab:email-confirmed', () => {
+    const r = emailBlocked;
+    emailBlocked = null;
+    if (!r) return;
+    (window as any).IrabPaywall?.hide();
+    void run(r);
+  });
+
+  // Back from the sign-in page (or a reload) with a request kept: the sentence
+  // is in the box, and the result it came from is on screen again, at once.
+  const kept = peekPending();
+  if (kept) {
+    if (kept.text) { input.value = kept.text; arabic.sanitize(); syncInput(); }
+    const item = kept.resultId && !last ? getHistoryItem(kept.resultId) : null;
+    if (item?.data) renderResult(item.data as IrabResult, { text: item.sentence, deep: false, asTyped: false }, item.id);
+  }
+  maybeShowTip();
+  if (maybeSignedIn()) startAuth();
 }
 

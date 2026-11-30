@@ -122,6 +122,10 @@ const whys = [
 
   <Nav lang="ar" />
 
+  {/* The page content. While a result is on screen the analyzer hides
+      everything here but itself (lib/irab/analyzer.ts, setFocus). */}
+  <main>
+
   {/* Product hero, matching مجالس الإعراب: the title is a full phrase, which the
       font-arabic-display usage rule (global.css) keeps off Aref Ruqaa. The slot
       only accents "بالذكاء الاصطناعي"; the h1's text is what `title` says.
@@ -237,6 +241,8 @@ const whys = [
   />
 
   <ArticleFaq items={faqs} lang="ar" />
+
+  </main>
 
   <Footer lang="ar" />
 </BaseLayout>
