@@ -5,8 +5,10 @@
  * screens, so they use the app's own tokens (lib/config/irab_tokens.dart),
  * type scale (lib/config/irab_text.dart) and parts (IrabCard, IrabButton,
  * pills). Everything is scoped under .iu so the marketing pages around the
- * tools keep their own look. Amiri sets the Arabic being studied, exactly
- * as in the app; the site's Thmanyah Text carries everything else.
+ * tools keep their own look. The site's Thmanyah Text carries everything,
+ * the Arabic being studied included, as in the app since 2026-11-26. Amiri
+ * stays for the dictionary's entry, the reader's Amiri setting and the
+ * exported card and report.
  */
 
 @font-face {
@@ -114,11 +116,14 @@
 .iu .t-label { font-size: 14px; font-weight: 600; line-height: 1.5; }
 .iu .t-caption { font-size: 13px; font-weight: 500; line-height: 1.5; }
 .iu .t-micro { font-size: 12px; font-weight: 600; line-height: 1.4; }
-.iu .t-hero { font-family: var(--iu-studied); font-size: 32px; font-weight: 700; line-height: 1.9; }
-.iu .t-word { font-family: var(--iu-studied); font-size: 27px; font-weight: 700; line-height: 1.6; }
-.iu .t-sentence { font-family: var(--iu-studied); font-size: 22px; font-weight: 400; line-height: 1.85; }
-.iu .t-sentence-s { font-family: var(--iu-studied); font-size: 19px; font-weight: 400; line-height: 1.8; }
-.iu .t-context { font-family: var(--iu-studied); font-size: 20px; font-weight: 700; line-height: 1.7; }
+/* The Arabic under analysis is set in the site's own face, like the app
+   since 2026-11-26 (it was Amiri). Sized for a sans face: the sizes that
+   suited Amiri, a small-bodied face, were a step too large and too open. */
+.iu .t-hero { font-size: 28px; font-weight: 700; line-height: 1.7; }
+.iu .t-word { font-size: 24px; font-weight: 700; line-height: 1.55; }
+.iu .t-sentence { font-size: 20px; font-weight: 400; line-height: 1.8; }
+.iu .t-sentence-s { font-size: 18px; font-weight: 400; line-height: 1.7; }
+.iu .t-context { font-size: 18px; font-weight: 700; line-height: 1.65; }
 /* The name on a card you can open: a topic, a tool, a part of an entry. */
 .iu .t-card-title { font-size: 18px; font-weight: 700; line-height: 1.55; }
 
@@ -133,11 +138,11 @@
   .iu .t-label { font-size: 15px; }
   .iu .t-caption { font-size: 14px; }
   .iu .t-micro { font-size: 13px; }
-  .iu .t-hero { font-size: 42px; }
-  .iu .t-word { font-size: 31px; }
-  .iu .t-sentence { font-size: 26px; }
-  .iu .t-sentence-s { font-size: 21px; }
-  .iu .t-context { font-size: 22px; }
+  .iu .t-hero { font-size: 36px; }
+  .iu .t-word { font-size: 27px; }
+  .iu .t-sentence { font-size: 23px; }
+  .iu .t-sentence-s { font-size: 19px; }
+  .iu .t-context { font-size: 20px; }
   .iu .t-card-title { font-size: 20px; }
 }
 

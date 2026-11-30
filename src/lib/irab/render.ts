@@ -39,6 +39,9 @@ function irabHtml(irab: string): string {
   return `${esc(irab.slice(0, m.index))}<span class="c-error">${esc(irab.slice(m.index))}</span>`;
 }
 
+/** A fatha over the line a letter sits on: the sign for «الحركات» (no icon set has one). */
+const harakaGlyph = '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18.5h16"/><path d="M7.5 11.5l9-5"/></svg>';
+
 export function heroHtml(r: IrabResult, s: Strings, caption: string | null, editable = true): string {
   const words = r.words.map((w, i) =>
     `<button type="button" class="az-hero-word t-hero c-1" data-word="${i}">${esc(w.word)}</button>`).join('');
@@ -46,7 +49,10 @@ export function heroHtml(r: IrabResult, s: Strings, caption: string | null, edit
     <div class="az-hero">
       ${caption ? `<p class="t-caption c-3">${esc(caption)}</p>` : ''}
       <div class="az-hero-words" dir="rtl" lang="ar" role="text" aria-label="${esc(r.words.map((w) => w.word).join(' '))}">${words}</div>
-      ${editable ? `<button type="button" class="iu-pill outline az-edit" data-edit>${I.pencil}<span>${esc(s.edit)}</span></button>` : ''}
+      ${editable ? `<div class="az-hero-acts">
+        <button type="button" class="iu-pill outline az-edit" data-edit>${I.pencil}<span>${esc(s.edit)}</span></button>
+        <button type="button" class="iu-pill outline az-edit" data-harakat aria-haspopup="dialog">${harakaGlyph}<span>${esc(s.harakat)}</span></button>
+      </div>` : ''}
     </div>`;
 }
 
@@ -145,7 +151,7 @@ export function analyzingHtml(text: string, deep: boolean, s: Strings): string {
     <p class="t-caption c-3 az-takes">${esc(deep ? s.takesLonger : s.takesSeconds)}</p>`;
 }
 
-export interface RecentItem { id: string; sentence: string; ts: number; words: number }
+export interface RecentItem { id: string; sentence: string; ts: number }
 
 export function recentHtml(items: RecentItem[], s: Strings, lang: Lang, historyHref: string, ago: (ts: number) => string): string {
   if (!items.length) return '';
@@ -156,7 +162,7 @@ export function recentHtml(items: RecentItem[], s: Strings, lang: Lang, historyH
         <button type="button" class="az-recent-row" data-recent="${esc(it.id)}">
           <span class="az-recent-text">
             <span class="t-sentence-s c-1" dir="rtl" lang="ar">${esc(it.sentence)}</span>
-            <span class="t-caption c-3">${esc(digits(`${ago(it.ts)} · ${s.words(it.words)}`, lang))}</span>
+            <span class="t-caption c-3">${esc(digits(ago(it.ts), lang))}</span>
           </span>
           <span class="az-recent-chev">${I.chevronLeft.replace('<svg', '<svg class="flip-ltr"')}</span>
         </button>`).join('')}

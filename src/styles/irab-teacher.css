@@ -87,7 +87,7 @@ html.tc-open .iu .tc-dock { visibility: hidden; }
 .tc-root .tc-context p { margin: 0; }
 .tc-root .tc-words { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-top: 2px; }
 .tc-root .tc-word {
-  font-family: var(--iu-studied); font-size: 21px; font-weight: 700; line-height: 1.7;
+  font-family: var(--iu-ui); font-size: 19px; font-weight: 700; line-height: 1.7;
   padding: 1px 6px; border-radius: 8px; border: 0; background: transparent; color: var(--iu-text);
   cursor: pointer; transition: background-color .16s ease, color .16s ease;
 }

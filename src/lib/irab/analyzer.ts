@@ -1,12 +1,14 @@
 /**
- * The web analyzer, screen for screen the app's (A1 compose, A2 analysis
- * type, A3 analyzing, A4-A7 result, A9 error). Mounted by
- * components/analyzer/Analyzer.astro on every [data-analyzer] root.
+ * The web analyzer, screen for screen the app's (A1 compose with the
+ * «إعراب | معمّق» switch, A3 analyzing, A4-A7 result with «الحركات», A9
+ * error). Mounted by components/analyzer/Analyzer.astro on every
+ * [data-analyzer] root.
  */
 import { analyze, usageStatus, AnalyzeFailure, type IrabResult, type UsageStatus } from './api';
 import { STRINGS, digits, ago, type Lang } from './strings';
 import * as R from './render';
 import * as I from './icons';
+import { replaceWords } from './harakat';
 import { teacherEnabled } from '../teacher/flag';
 import { TEACHER } from '../teacher/strings';
 import { getFingerprint, guestUsed, bumpGuestUsed, GUEST_TRIES } from './fingerprint';
@@ -48,18 +50,18 @@ export function mountAnalyzer(root: HTMLElement): void {
   const minWords = q('[data-min-words]');
   const submit = q<HTMLButtonElement>('[data-submit]');
   const submitLabel = q('[data-submit-label]');
-  const modeBtn = q<HTMLButtonElement>('[data-mode]');
-  const modeLabel = q('[data-mode-label]');
-  const modeCrown = q('[data-mode-crown]');
+  const modeSwitch = q('[data-switch]');
+  const standardNote = q('[data-standard-note]');
+  const deepNote = q('[data-deep-note]');
+  const plusChip = q('[data-plus-chip]');
+  const bar = q('[data-bar]');
   const micBtn = q<HTMLButtonElement>('[data-mic]');
   const micStatus = q('[data-mic-status]');
   const composerNote = q('[data-composer-note]');
   const recentEl = q('[data-recent]');
   const gate = q('[data-gate]');
-  const sheet = q<HTMLDialogElement>('[data-mode-sheet]');
   const sticky = q('[data-sticky]');
   const quota = q('[data-quota]');
-  const quotaText = q('[data-quota-text]');
   const quotaPlus = q<HTMLAnchorElement>('[data-quota-plus]');
 
   const user = { signedIn: false, uid: null as string | null, idToken: null as string | null, premium: false, getToken: null as null | (() => Promise<string>) };
@@ -117,71 +119,58 @@ export function mountAnalyzer(root: HTMLElement): void {
 
   function setMode(m: Mode) {
     mode = m;
-    modeLabel.textContent = m === 'deep' ? s.modeDeep : s.modeStandard;
-    modeCrown.hidden = m !== 'deep';
-    modeBtn.classList.toggle('is-deep', m === 'deep');
     submitLabel.textContent = m === 'deep' ? s.analyzeDeep : s.analyze;
+    renderSwitch();
   }
 
-  // ── Analysis type (A2) ───────────────────────────────────────────────────
+  // ── «إعراب | معمّق» (A1) ─────────────────────────────────────────────────
   const premium = () => user.premium || usage?.premium === true;
   const deepSpent = () => user.signedIn && !premium() && usage?.deep === 0;
-  function deepStatusText(): string {
-    if (!user.signedIn) return s.modeDeepGuest;
-    if (premium()) return '';
-    if (usage?.deep === 0) return s.modeDeepLocked;
-    if (typeof usage?.deep === 'number') return D(s.deepTries(usage.deep));
-    return '';
+  /** Under «معمّق»: what it is, or the free deep tries an account has left. */
+  function deepNoteText(): string {
+    if (!user.signedIn || premium()) return s.modeDeepSub;
+    return typeof usage?.deep === 'number' && usage.deep > 0 ? D(s.deepTries(usage.deep)) : s.modeDeepSub;
   }
-  function standardStatusText(): string {
+  /** Under «إعراب»: today's allowance for a free account, or when it renews. */
+  function standardNoteText(): string {
     // A guest's free tries are not counted out to them (owner, 2026-10-13).
-    if (!user.signedIn) return '';
-    if (premium() || !usage?.standard) return '';
-    return D(s.leftToday(String(usage.standard.remaining), String(usage.standard.limit)));
+    if (!user.signedIn || premium() || !usage?.standard) return s.modeStandardSub;
+    const st = usage.standard;
+    if (st.remaining > 0) return D(s.leftToday(String(st.remaining), String(st.limit)));
+    const at = nextReset();
+    const when = at.toDateString() === new Date().toDateString() ? s.renewsToday : s.renewsTomorrow;
+    return s.modeRenews(when, D(new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).format(at)));
   }
-  function renderSheet() {
-    sheet.querySelectorAll<HTMLButtonElement>('[data-mode-option]').forEach((b) => {
+  function renderSwitch() {
+    modeSwitch.querySelectorAll<HTMLButtonElement>('[data-mode-option]').forEach((b) => {
       const on = b.dataset.modeOption === mode;
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-checked', String(on));
     });
-    const set = (sel: string, text: string) => {
-      const el = sheet.querySelector<HTMLElement>(sel)!;
-      el.querySelector('[data-text]')!.textContent = text;
-      el.hidden = !text;
-    };
-    set('[data-standard-status]', standardStatusText());
-    set('[data-deep-status]', deepStatusText());
-    sheet.querySelector<HTMLElement>('[data-plus-chip]')!.hidden = premium();
+    standardNote.textContent = standardNoteText();
+    deepNote.textContent = deepNoteText();
+    plusChip.hidden = premium();
   }
-  modeBtn.addEventListener('click', async () => {
-    renderSheet();
-    sheet.showModal();
-    if (user.signedIn && user.getToken) {
-      const token = await user.getToken().catch(() => null);
-      if (token) { usage = (await usageStatus(token)) ?? usage; usageAt = Date.now(); renderSheet(); renderQuota(); }
-    }
-  });
-  sheet.addEventListener('click', (e) => {
-    const t = e.target as HTMLElement;
-    if (t === sheet || t.closest('[data-sheet-close]')) { sheet.close(); return; }
-    const opt = t.closest<HTMLButtonElement>('[data-mode-option]');
+  modeSwitch.addEventListener('click', (e) => {
+    const opt = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-mode-option]');
     if (!opt) return;
     const m = opt.dataset.modeOption as Mode;
-    if (m === 'deep' && deepSpent()) {
-      sheet.close();
-      (window as any).IrabPaywall?.show({ reason: 'deep' });
-      return;
+    if (m === mode) return;
+    track('mode_switch_tapped', { source: 'web_tool', mode: m, premium: premium(), guest: !user.signedIn });
+    if (m === 'deep') {
+      // Deep is Irab Plus: a guest is asked to sign in, an account without
+      // it (and with no free deep try) gets the deep paywall.
+      if (!user.signedIn && !maybeSignedIn()) { showGate(s.deepAccountTitle, s.deepAccountBody); return; }
+      if (deepSpent()) { (window as any).IrabPaywall?.show({ reason: 'deep' }); return; }
     }
     setMode(m);
-    renderSheet();
-    window.setTimeout(() => sheet.close(), 120);
   });
 
   // ── Today's allowance (A1) ───────────────────────────────────────────────
-  // Under the button, for a free account only: what is left today and the
-  // way to no limit, or, once it is used, when it renews. Not for a guest,
-  // whose tries are not counted out (owner, 2026-10-13), nor for Irab Plus.
+  // For a free account only: what is left today, or once it is used when
+  // it renews, sits under «إعراب» in the switch; the way to no limit sits
+  // under the button. Not for a guest, whose tries are not counted out
+  // (owner, 2026-10-13), nor for Irab Plus.
   async function refreshUsage() {
     if (!user.signedIn || !user.getToken || premium()) return;
     const token = await user.getToken().catch(() => null);
@@ -196,25 +185,18 @@ export function mountAnalyzer(root: HTMLElement): void {
     at.setUTCHours(24, 0, 0, 0);
     return at;
   }
-  /** That reset in this browser's time zone, as the app says it. */
-  function renewsLine(at: Date): string {
-    const when = at.toDateString() === new Date().toDateString() ? s.renewsToday : s.renewsTomorrow;
-    return s.quotaSpent(when, D(new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).format(at)));
-  }
   let renewTimer = 0;
+  /** What is left today (in the switch) and the way to no limit (under the button). */
   function renderQuota() {
     window.clearTimeout(renewTimer);
+    renderSwitch();
     const st = user.signedIn && !premium() ? usage?.standard : null;
     quota.hidden = !st;
     if (!st) return;
     const spent = st.remaining <= 0;
-    quota.classList.toggle('is-spent', spent);
     quotaPlus.textContent = spent ? s.quotaSpentCta : s.quotaPlus;
-    if (!spent) { quotaText.textContent = D(s.leftToday(String(st.remaining), String(st.limit))); return; }
-    const at = nextReset();
-    quotaText.textContent = renewsLine(at);
     // Still on the page when the day renews: read the new allowance then.
-    renewTimer = window.setTimeout(() => void refreshUsage(), at.getTime() - Date.now() + 5000);
+    if (spent) renewTimer = window.setTimeout(() => void refreshUsage(), nextReset().getTime() - Date.now() + 5000);
   }
   quotaPlus.addEventListener('click', (e) => {
     const left = usage?.standard?.remaining ?? null;
@@ -472,6 +454,7 @@ export function mountAnalyzer(root: HTMLElement): void {
       input.focus({ preventScroll: true });
       return;
     }
+    if (t.closest('[data-harakat]') && last) { void fixHarakat(); return; }
     if (t.closest('[data-as-typed]') && last) { void run({ text: last.run.text, deep: false, asTyped: true }); return; }
     if (t.closest('[data-parse-corrected]') && last) { void run({ text: last.run.text, deep: false, asTyped: false }); return; }
     if (t.closest('[data-deep-jump]')) { root.querySelector('#az-deep')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
@@ -482,6 +465,33 @@ export function mountAnalyzer(root: HTMLElement): void {
       if (item?.data) { input.value = item.sentence; syncInput(); renderResult(item.data as IrabResult, { text: item.sentence, deep: false, asTyped: false }); }
     }
   });
+
+  // ── «الحركات» ────────────────────────────────────────────────────────────
+  // The visitor sets the harakat of the words the analyzer did not vocalize
+  // the way they mean, and the sentence is parsed again on what they set.
+  // An account is parsed as typed, like the app. A guest has no «as typed»
+  // (it needs an account): the sentence goes back as an ordinary analysis,
+  // where the analyzer still keeps every haraka that was written.
+  let harakaOpen = false;
+  async function fixHarakat() {
+    if (!last || busy || harakaOpen) return;
+    const { run: from, result } = last;
+    harakaOpen = true;
+    track('irab_result_action', { source: 'web_tool', action: 'haraka_opened' });
+    try {
+      const { openHarakaSheet } = await import('./haraka-sheet');
+      const cardWords = result.words.map((w) => w.word);
+      const set = await openHarakaSheet(root, cardWords, s, user.signedIn && !premium());
+      if (!set || !set.size) return;
+      track('irab_result_action', { source: 'web_tool', action: 'haraka_changed', words: set.size });
+      const text = replaceWords(from.text, set, cardWords);
+      input.value = text;
+      syncInput();
+      void run({ text, deep: false, asTyped: user.signedIn });
+    } finally {
+      harakaOpen = false;
+    }
+  }
 
   // ── Copy, share, PDF (A8) ────────────────────────────────────────────────
   async function busyButton(btn: HTMLButtonElement, task: () => Promise<void>) {
@@ -530,13 +540,13 @@ export function mountAnalyzer(root: HTMLElement): void {
 
   // ── Recent (A1) ──────────────────────────────────────────────────────────
   function renderRecent() {
-    let items: { id: string; sentence: string; ts: number; words: number }[] = [];
+    let items: R.RecentItem[] = [];
     try {
       const all = [...getHistory('anon', 'analyze'), ...(user.uid ? getHistory(user.uid, 'analyze') : [])]
         .sort((a, b) => b.ts - a.ts);
       const seen = new Set<string>();
       items = all.filter((it) => it.data && !seen.has(it.sentence) && seen.add(it.sentence)).slice(0, 3)
-        .map((it) => ({ id: it.id, sentence: it.sentence, ts: it.ts, words: it.wordCount ?? R.wordCount(it.sentence) }));
+        .map((it) => ({ id: it.id, sentence: it.sentence, ts: it.ts }));
     } catch { items = []; }
     recentEl.innerHTML = R.recentHtml(items, s, lang, historyHref, (ts) => ago(ts, s));
     recentEl.hidden = items.length === 0;
@@ -564,6 +574,7 @@ export function mountAnalyzer(root: HTMLElement): void {
     if (listening) micState(false);
   }
   if (SpeechRec) {
+    bar.hidden = false;
     micBtn.hidden = false;
     micBtn.addEventListener('click', () => {
       if (listening) { stopListening(); return; }
@@ -631,6 +642,7 @@ export function mountAnalyzer(root: HTMLElement): void {
           user.getToken = () => u.getIdToken();
           try { user.idToken = await u.getIdToken(); } catch { /* retried per request */ }
           try { const me = await fetchMe(u); user.premium = me?.premium === true; } catch { /* free */ }
+          renderSwitch();
           void refreshUsage();
           input.maxLength = MEMBER_CHARS;
           gate.hidden = true;
