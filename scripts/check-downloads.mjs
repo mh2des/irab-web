@@ -24,6 +24,17 @@ for (const prefix of ['', '/en']) {
       platforms.add(url.hostname);
     }
     assert.equal(platforms.size, 2, path + ' needs both stores');
+    if (route === '/about') {
+      const nodes = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)]
+        .map(m => JSON.parse(m[1]));
+      const founder = nodes.find(n => n['@type'] === 'Person');
+      const org = nodes.find(n => n['@type'] === 'Organization');
+      assert.ok(founder?.sameAs?.length && org?.sameAs?.length, path);
+      for (const url of org.sameAs) {
+        assert.ok(!founder.sameAs.includes(url), path + ' shared identity ' + url);
+        assert.ok(html.includes('href="' + url + '"'), path + ' missing publisher link');
+      }
+    }
     if (route !== '/download') continue;
 
     const canonical = 'https://irab.app' + path;
