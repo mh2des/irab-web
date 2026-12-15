@@ -1,7 +1,7 @@
 ---
 import Container from '../Container.astro';
 import Section from '../Section.astro';
-import { appStoreUrl } from '../../lib/stores';
+import { PLAY_URL, appStoreUrl } from '../../lib/stores';
 ---
 <Section id="cta" size="lg" class="relative overflow-hidden bg-ink dark:bg-mist text-paper dark:text-coal">
   {/* Watermark accent: bottom-right corner, low opacity */}
@@ -28,7 +28,7 @@ import { appStoreUrl } from '../../lib/stores';
 
       <div class="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4" data-reveal data-reveal-delay="200">
         <a
-          href="https://play.google.com/store/apps/details?id=com.irabapp.arabic"
+          href={PLAY_URL}
           target="_blank"
           rel="noopener"
           class="inline-flex items-center gap-3 px-8 py-4 bg-purple hover:bg-purple-deep text-white font-medium tracking-tight rounded-full transition-colors duration-200"

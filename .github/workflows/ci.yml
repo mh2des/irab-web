@@ -38,3 +38,6 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Verify official download links
+        run: node scripts/check-downloads.mjs

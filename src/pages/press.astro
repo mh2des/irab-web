@@ -7,6 +7,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Schema from '../components/Schema.astro';
 import Nav from '../components/Nav.astro';
+import StoreLinks from '../components/StoreLinks.astro';
 import Footer from '../components/sections/Footer.astro';
 import ArticleHero from '../components/ArticleHero.astro';
 import ArticleSection from '../components/ArticleSection.astro';
@@ -106,6 +107,10 @@ const assets = [
     <p><a href="mailto:press@irab.app">press@irab.app</a> · وللأسئلة العامة <a href="/contact">صفحة تواصل</a>.</p>
   </ArticleSection>
 
+  <aside class="text-center my-12 px-5">
+    <a href="/download" class="inline-block mb-4 font-bold underline underline-offset-4">روابط تحميل إعراب آب الرسمية</a>
+    <StoreLinks lang="ar" placement="press" />
+  </aside>
   <Footer lang="ar" />
 </BaseLayout>
 

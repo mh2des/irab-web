@@ -14,7 +14,7 @@ const EN_STATIC = new Set([
   '/', '/irab', '/nahw', '/quran-parser', '/teachers', '/tool',
   '/practice', '/practice/play', '/challenges', '/dictionary',
   '/library', '/library/read', '/login', '/account', '/app', '/history',
-  '/quran', '/pricing', '/about', '/contact', '/press', '/majalis',
+  '/quran', '/pricing', '/about', '/contact', '/press', '/download', '/majalis',
   '/privacy', '/terms', '/refund', '/methodology', '/duroos',
 ]);
 

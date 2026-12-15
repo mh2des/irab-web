@@ -62,8 +62,8 @@ const ld = [
     mainEntityOfPage: canonical,
     about: { '@id': `${canonical}#term` },
     dateModified,
-    author: { '@type': 'Organization', name: 'Irab', url: 'https://irab.app' },
-    publisher: { '@type': 'Organization', name: 'Irab', url: 'https://irab.app' },
+    author: { '@type': 'Organization', '@id': 'https://irab.app/#organization', name: 'Irab App', url: 'https://irab.app' },
+    publisher: { '@type': 'Organization', '@id': 'https://irab.app/#organization', name: 'Irab App', url: 'https://irab.app' },
   },
   {
     '@context': 'https://schema.org',

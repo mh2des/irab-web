@@ -1,0 +1,22 @@
+---
+import { appStoreUrl, PLAY_URL } from '../lib/stores';
+
+interface Props {
+  lang: 'ar' | 'en';
+  placement: 'article' | 'download' | 'press' | 'result';
+}
+const { lang, placement } = Astro.props;
+const label = lang === 'ar' ? 'تحميل إعراب آب' : 'Download Irab App';
+---
+<div class="flex flex-wrap items-center justify-center gap-3" dir="ltr">
+  <a href={appStoreUrl(`web_${placement}_${lang}`)} data-placement={placement}
+     target="_blank" rel="noopener" class="btn-ghost" aria-label={`${label} · App Store · iPhone / iPad`}>
+    <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09M12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25"/></svg>
+    <span class="text-start leading-tight">App Store<small class="block mt-1 font-normal">iPhone / iPad</small></span>
+  </a>
+  <a href={PLAY_URL} data-placement={placement}
+     target="_blank" rel="noopener" class="btn-ghost" aria-label={`${label} · Google Play · Android`}>
+    <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5V3.5c0-.59.34-1.11.84-1.35L13.69 12 3.84 21.85c-.5-.25-.84-.76-.84-1.35M16.81 15.12L6.05 21.34l8.49-8.49 2.27 2.27M20.16 10.81c.34.27.59.66.59 1.19s-.25.92-.59 1.19l-2.31 1.34-2.61-2.55 2.61-2.55 2.31 1.38M6.05 2.66l10.76 6.22-2.27 2.27-8.49-8.49z"/></svg>
+    <span class="text-start leading-tight">Google Play<small class="block mt-1 font-normal">Android</small></span>
+  </a>
+</div>

@@ -1,0 +1,62 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Container from './Container.astro';
+import Nav from './Nav.astro';
+import Schema from './Schema.astro';
+import StoreLinks from './StoreLinks.astro';
+import Footer from './sections/Footer.astro';
+import { APP_ID } from '../lib/stores';
+
+interface Props { lang: 'ar' | 'en' }
+const { lang } = Astro.props;
+const ar = lang === 'ar';
+const prefix = ar ? '' : '/en';
+const url = new URL(prefix + '/download', Astro.site).href;
+const title = ar ? 'تحميل تطبيق الإعراب لآيفون وأندرويد | إعراب آب' : 'Download for iPhone, iPad and Android | Irab App';
+const description = ar
+  ? 'حمّل إعراب آب من App Store للآيفون والآيباد أو من Google Play لأندرويد. تعلّم إعراب الجمل كلمةً كلمة، وتدرّب على النحو، أو جرّب المحلّل مباشرةً في المتصفح.'
+  : 'Get Irab App for iPhone, iPad or Android from the official stores. Analyze Arabic sentences word by word, practice grammar, or try the analyzer in your browser.';
+const page = {
+  '@context': 'https://schema.org', '@type': 'WebPage', '@id': url + '#page',
+  url, name: title, description, inLanguage: lang,
+  isPartOf: { '@id': 'https://irab.app/#website' }, mainEntity: { '@id': APP_ID },
+};
+---
+<BaseLayout lang={lang} title={title} description={description} hasEn>
+  <Schema slot="head" />
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(page)} />
+  <Nav lang={lang} />
+  <main>
+    <Container class="grid items-center gap-10 lg:grid-cols-2 py-16 lg:py-24">
+      <div class="text-center">
+        <img class="mx-auto rounded-2xl shadow-lg" src="/brand-mark.png" alt="" width="80" height="80" />
+        <h1 class="mt-6 text-4xl sm:text-5xl font-bold leading-tight">
+          {ar ? 'حمّل إعراب آب' : 'Download Irab App'}
+        </h1>
+        <p class="mt-5 mx-auto max-w-md text-lg leading-loose">
+          {ar ? 'مع إعراب آب (Irab App)، تعرّف على موقع كل كلمة وعلامة إعرابها، ثم تدرّب على إعراب الجمل بنفسك.' :
+            'Irab App (إعراب آب) explains each word’s role and case ending in an Arabic sentence, then lets you practice on your own.'}
+        </p>
+        <div class="my-7"><StoreLinks lang={lang} placement="download" /></div>
+        <p class="text-sm">{ar ? 'التحميل مجاني، والاشتراك في إعراب بلس اختياري.' : 'Free to download, with an optional Irab Plus subscription.'}
+          <a href={prefix + '/pricing'} class="font-bold underline underline-offset-4">{ar ? 'الخطط والأسعار' : 'See plans'}</a>
+        </p>
+        <a class="inline-block mt-7 font-bold underline underline-offset-4" href={prefix + '/tool'}>
+          {ar ? 'جرّب الإعراب في المتصفح دون تحميل' : 'Try the analyzer in your browser'}
+        </a>
+      </div>
+      <div class="screens" dir="ltr">
+        <img src="/showcase/phone-home.webp" width="720" height="1509" alt={ar ? 'الشاشة الرئيسية لتطبيق إعراب آب' : 'Irab App home screen in Arabic'} />
+        <img src="/showcase/phone-result.webp" width="720" height="1509" alt={ar ? 'نتيجة إعراب الجملة كلمةً كلمة' : 'Word-by-word grammatical analysis in Arabic'} />
+      </div>
+    </Container>
+  </main>
+  <Footer lang={lang} />
+</BaseLayout>
+<style>
+  .screens { display:flex; align-items:center; justify-content:center; margin:auto; width:min(100%,32rem);
+    background:radial-gradient(ellipse, color-mix(in srgb,var(--color-purple) 22%,transparent), transparent 70%); }
+  .screens img { width:46%; height:auto; filter:drop-shadow(0 14px 15px rgb(23 36 71 / .18)); }
+  .screens img:first-child { transform: rotate(-6deg) translateY(-4%); }
+  .screens img:last-child { transform: rotate(5deg) translateY(4%); margin-left:-6%; }
+</style>

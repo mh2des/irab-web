@@ -1,12 +1,5 @@
 ---
-/**
- * Schema.astro, JSON-LD structured data.
- *
- * Three schemas the AI engines actually parse:
- *   • MobileApplication  → Google AI Overviews, app cards
- *   • Organization       → Knowledge Panel + entity authority for LLMs
- *   • FAQPage            → extracted directly into AI Overviews
- */
+import { APP_ID, APP_STORE, PLAY_URL } from '../lib/stores';
 
 interface FaqItem { q: string; a: string; }
 
@@ -24,21 +17,20 @@ const PERSON_ID = 'https://irab.app/about#mansoor';
 const SOCIAL = [
   'https://www.instagram.com/irab.app',
   'https://x.com/irab_app',
-  'https://play.google.com/store/apps/details?id=com.irabapp.arabic',
-  'https://apps.apple.com/app/id6765811277',
-  'https://github.com/mh2des',
 ];
 
 const mobileApp = {
   '@context': 'https://schema.org',
   '@type': 'MobileApplication',
-  name: 'Irab App: Arabic Grammar & Nahw',
-  alternateName: ['إعراب آب', 'إعراب', 'Irab'],
+  '@id': APP_ID,
+  name: 'Irab App',
+  alternateName: ['إعراب آب', 'Irab App: Arabic Grammar, Nahw', 'إعراب آب: أتقن النحو العربي'],
   description:
     "AI powered Arabic grammar (i'rab) analyzer with practice, challenges, dictionaries, a classical grammar library, and progress tracking for serious learners.",
   applicationCategory: 'EducationApplication',
   operatingSystem: 'iOS, Android',
-  url: 'https://irab.app',
+  url: 'https://irab.app/download',
+  sameAs: [PLAY_URL, APP_STORE],
   image: 'https://irab.app/og-default.png',
   inLanguage: ['en', 'ar'],
   offers: {
@@ -49,10 +41,7 @@ const mobileApp = {
     description: 'Free with optional Irab Plus subscription.',
   },
   publisher: { '@id': ORG_ID },
-  downloadUrl: [
-    'https://play.google.com/store/apps/details?id=com.irabapp.arabic',
-    'https://apps.apple.com/app/id6765811277',
-  ],
+  downloadUrl: [PLAY_URL, APP_STORE],
 };
 
 // The entity every article's `author` and the app's `publisher` resolve to.

@@ -66,11 +66,12 @@ const canonical = canonicalOverride ? new URL(canonicalOverride) : new URL(path,
 const webSite = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
+  '@id': 'https://irab.app/#website',
   name: 'إعراب آب',
   alternateName: ['Irab App', 'إعراب', 'Irab', 'IrabApp', 'irab.app', 'موقع إعراب'],
   url: 'https://irab.app/',
   inLanguage: ['ar', 'en'],
-  publisher: { '@type': 'Organization', name: 'Irab App', url: 'https://irab.app' },
+  publisher: { '@id': 'https://irab.app/#organization', '@type': 'Organization', name: 'Irab App', url: 'https://irab.app' },
 };
 
 // Arabic is default (root). English lives under /en/*.

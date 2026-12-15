@@ -1,7 +1,7 @@
 ---
 import Container from '../Container.astro';
 import Section from '../Section.astro';
-import { appStoreUrl } from '../../lib/stores';
+import { PLAY_URL, appStoreUrl } from '../../lib/stores';
 ---
 <Section size="lg" class="relative overflow-hidden" id="hero">
   {/* Ambient brand watermark: sits behind the calligraphic word, very subtle */}
@@ -55,7 +55,7 @@ import { appStoreUrl } from '../../lib/stores';
         <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-small">
           <span class="text-ink-subtle dark:text-mist-subtle">Also on</span>
           <a
-            href="https://play.google.com/store/apps/details?id=com.irabapp.arabic"
+            href={PLAY_URL}
             target="_blank"
             rel="noopener"
             class="inline-flex items-center gap-2 px-4 py-2 border border-ink/20 hover:border-purple dark:border-mist/20 dark:hover:border-purple text-ink-muted hover:text-ink dark:text-mist-muted dark:hover:text-mist rounded-lg transition-colors duration-200"

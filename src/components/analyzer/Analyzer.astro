@@ -11,6 +11,7 @@ import '../../styles/irab-ui.css';
 import '../../styles/irab-export.css';
 import '../../styles/irab-result.css';
 import '../../styles/irab-teacher-entry.css';
+import StoreLinks from '../StoreLinks.astro';
 import Paywall from '../Paywall.astro';
 import { STRINGS } from '../../lib/irab/strings';
 import * as I from '../../lib/irab/icons';
@@ -116,6 +117,12 @@ const back = lang === 'ar' ? I.arrowRight : I.arrowLeft;
     </div>
     <!-- «اسأل الأستاذ»: filled by the script when the teacher is on (lib/teacher/flag.ts) -->
     <div data-teacher-slot hidden></div>
+    <aside class="mt-6 text-center">
+      <a class="inline-block mb-3 font-bold underline underline-offset-4" href={lang === 'ar' ? '/download' : '/en/download'}>
+        {lang === 'ar' ? 'حمّل إعراب آب على هاتفك' : 'Get Irab App on your phone'}
+      </a>
+      <StoreLinks lang={lang} placement="result" />
+    </aside>
   </section>
 
   {/* Sign-in, where an account is needed (the free tries used, «أعرب كما

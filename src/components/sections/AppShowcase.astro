@@ -10,14 +10,13 @@
  */
 import Container from '../Container.astro';
 import Section from '../Section.astro';
-import { appStoreUrl } from '../../lib/stores';
+import { PLAY_URL, appStoreUrl } from '../../lib/stores';
 
 interface Props {
   lang?: 'en' | 'ar';
 }
 const { lang = 'ar' } = Astro.props;
 
-const GOOGLE = 'https://play.google.com/store/apps/details?id=com.irabapp.arabic';
 const APPLE  = appStoreUrl('web_home');
 // The QR image encodes this same link, so scans get their own campaign.
 const APPLE_QR = appStoreUrl('web_qr');
@@ -26,7 +25,7 @@ const t = lang === 'ar'
   ? {
       eyebrow: 'التطبيق',
       title: 'إعراب كامِلًا، في جيبك.',
-      lead: 'كل ما رأيته هنا: والمزيد: داخل تطبيق إعراب: تحليل كلمة بكلمة، شرح الجملة، وبطاقات إعراب جاهزة للمشاركة.',
+      lead: 'إعراب آب (Irab App) متاح على آيفون وآيباد وأندرويد. حلّل الجملة كلمةً كلمة، واقرأ شرحها، وشارك بطاقة الإعراب.',
       scan: 'امسح الرمز للتحميل',
       appStore: 'App Store', googlePlay: 'Google Play',
       hintApple: 'iPhone · iPad', hintGoogle: 'Android',
@@ -35,7 +34,7 @@ const t = lang === 'ar'
   : {
       eyebrow: 'The app',
       title: 'The whole of Irab, in your pocket.',
-      lead: "Everything you saw here: and more: inside the Irab app: word by word analysis, sentence explanations, and share-ready i'rab cards.",
+      lead: "Irab App (إعراب آب) is available on iPhone, iPad and Android. Analyze a sentence word by word, read the explanation and share your i'rab card.",
       scan: 'Scan to download',
       appStore: 'App Store', googlePlay: 'Google Play',
       hintApple: 'iPhone · iPad', hintGoogle: 'Android',
@@ -68,6 +67,9 @@ const t = lang === 'ar'
         </h2>
         <p class="mt-6 font-arabic text-body-lg text-ink/70 dark:text-mist/70 leading-loose max-w-md mx-auto lg:mx-0" data-reveal data-reveal-delay="200">
           {t.lead}
+          <a class="block font-bold underline underline-offset-4" href={lang === 'ar' ? '/download' : '/en/download'}>
+            {lang === 'ar' ? 'روابط التحميل الرسمية' : 'Official download links'}
+          </a>
         </p>
 
         {/* QR cards: desktop (scan with your phone) */}
@@ -77,7 +79,7 @@ const t = lang === 'ar'
             <span class="qr-store">{t.appStore}</span>
             <span class="qr-hint">{t.hintApple}</span>
           </a>
-          <a href={GOOGLE} target="_blank" rel="noopener" class="qr-card lift" aria-label={t.googleBtn}>
+          <a href={PLAY_URL} target="_blank" rel="noopener" class="qr-card lift" aria-label={t.googleBtn}>
             <img src="/showcase/google-qr.png" alt="رمز QR لتنزيل تطبيق إعراب من Google Play" width="220" height="220" loading="lazy" decoding="async" class="qr-img"/>
             <span class="qr-store">{t.googlePlay}</span>
             <span class="qr-hint">{t.hintGoogle}</span>
@@ -87,7 +89,7 @@ const t = lang === 'ar'
 
         {/* Store buttons: mobile (tap to install) */}
         <div class="flex md:hidden flex-col sm:flex-row gap-3 mt-10" data-reveal data-reveal-delay="300">
-          <a href={GOOGLE} target="_blank" rel="noopener"
+          <a href={PLAY_URL} target="_blank" rel="noopener"
              class="inline-flex items-center justify-center gap-3 px-7 py-4 bg-purple hover:bg-purple-deep text-white font-arabic font-medium tracking-tight rounded-full lift">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5V3.5c0-.59.34-1.11.84-1.35L13.69 12 3.84 21.85c-.5-.25-.84-.76-.84-1.35M16.81 15.12L6.05 21.34l8.49-8.49 2.27 2.27M20.16 10.81c.34.27.59.66.59 1.19s-.25.92-.59 1.19l-2.31 1.34-2.61-2.55 2.61-2.55 2.31 1.38M6.05 2.66l10.76 6.22-2.27 2.27-8.49-8.49z"/></svg>
             <span>{t.googleBtn}</span>

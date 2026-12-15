@@ -2,14 +2,15 @@
 /**
  * Inline CTA block to embed inside long-form articles.
  */
+import StoreLinks from './StoreLinks.astro';
 import Container from './Container.astro';
 
 interface Props { lang?: 'en' | 'ar'; }
 const { lang = 'ar' } = Astro.props;
 
 const t = lang === 'ar'
-  ? { primary: 'جرّب التجربة المباشرة', secondary: 'حمّل التطبيق' }
-  : { primary: 'Try the live demo',     secondary: 'Get the app' };
+  ? { primary: 'جرّب التجربة المباشرة' }
+  : { primary: 'Try the live demo' };
 
 const homeHref = lang === 'ar' ? '/#demo' : '/en#demo';
 const titleClass = lang === 'ar' ? 'font-arabic-display' : 'font-display';
@@ -22,9 +23,9 @@ const bodyClass = lang === 'ar' ? 'font-arabic leading-loose' : '';
       <p class:list={[bodyClass, 'text-body text-ink/75 dark:text-mist/75 mb-8 max-w-md mx-auto']}>
         <slot>Paste any Arabic sentence on the homepage.</slot>
       </p>
-      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+      <div class="flex flex-wrap gap-3 justify-center items-center">
         <a href={homeHref} class="btn-primary">{t.primary}</a>
-        <a href="https://play.google.com/store/apps/details?id=com.irabapp.arabic" target="_blank" rel="noopener" class="btn-ghost">{t.secondary}</a>
+        <StoreLinks lang={lang} placement="article" />
       </div>
     </div>
   </Container>

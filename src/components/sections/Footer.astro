@@ -56,6 +56,7 @@ const p = (path: string) => (lang === 'ar' ? path : `/en${path}`);
           <li><a href={p('/duroos')} class="inline-block py-2 text-ink/70 hover:text-ink dark:text-mist/70 dark:hover:text-mist transition-colors duration-200">{t.links.duroos}</a></li>
           <li><a href={`${home}#demo`}     class="inline-block py-2 text-ink/70 hover:text-ink dark:text-mist/70 dark:hover:text-mist transition-colors duration-200">{t.links.demo}</a></li>
           <li><a href={`${home}#features`} class="inline-block py-2 text-ink/70 hover:text-ink dark:text-mist/70 dark:hover:text-mist transition-colors duration-200">{t.links.features}</a></li>
+          <li><a href={p('/download')} class="inline-block py-2 font-semibold hover:underline">{lang === 'ar' ? 'تحميل إعراب آب' : 'Download Irab App'}</a></li>
           <li><a href={p('/pricing')}          class="inline-block py-2 text-ink/70 hover:text-ink dark:text-mist/70 dark:hover:text-mist transition-colors duration-200">{t.links.pricing}</a></li>
           <li><a href={`${home}#faq`}      class="inline-block py-2 text-ink/70 hover:text-ink dark:text-mist/70 dark:hover:text-mist transition-colors duration-200">{t.links.faq}</a></li>
         </ul>
