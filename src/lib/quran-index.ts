@@ -12,7 +12,17 @@
  */
 import { INTROS } from '../data/ayah-intros';
 import { QURAN_INDEX_MODE } from '../config/seo';
-import { surahById, type Ayah } from './quran';
+import { getAyah, surahById, type Ayah } from './quran';
+
+/** Limit the hreflang trial to Abasa. Both language templates use the same
+ * Arabic indexing decision. The visible language switcher is independent. */
+export function allowAyahAlternates(surah: number, verse: number): boolean {
+  if (surah !== 80) return true;
+  const ar = getAyah(surah, verse);
+  if (!ar) return false;
+  const policy = ayahIndexPolicy(ar);
+  return !policy.thin && !policy.googlebotNoindex && policy.canonical === policy.selfUrl;
+}
 
 export interface AyahIndexPolicy {
   selfUrl: string;

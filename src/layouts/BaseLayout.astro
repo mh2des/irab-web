@@ -28,9 +28,10 @@ interface Props {
   /**
    * Whether an English twin of this page actually exists. Controls hreflang:
    * we only advertise an `en` alternate when there's a real page behind it.
-   * English pages (lang="en") always have an Arabic source, so they emit both.
+   * English pages default to paired unless the Arabic source is ineligible.
    */
   hasEn?: boolean;
+  suppressAlternates?: boolean;
   /** Absolute canonical URL override (e.g. a multi-ayah group member pointing
    *  at its group head). Defaults to this page's own URL. */
   canonicalOverride?: string;
@@ -81,7 +82,7 @@ const enPath = arPath === '/' ? '/en' : `/en${arPath}`;
 // Only emit the bilingual alternate cluster when an English twin truly exists:
 // an English page always has an Arabic source; an Arabic page must opt in via
 // `hasEn`. This stops every Arabic-only page from pointing hreflang at a 404.
-const hasAlternate = lang === 'en' || hasEn;
+const hasAlternate = !Astro.props.suppressAlternates && (lang === 'en' || hasEn);
 ---
 <!doctype html>
 <html lang={lang} dir={dir}>

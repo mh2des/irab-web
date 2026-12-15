@@ -41,3 +41,6 @@ jobs:
 
       - name: Verify official download links
         run: node scripts/check-downloads.mjs
+
+      - name: Verify Quran language alternates
+        run: node scripts/check-ayah-alternates.mjs
