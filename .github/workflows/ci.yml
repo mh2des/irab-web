@@ -44,3 +44,6 @@ jobs:
 
       - name: Verify Quran language alternates
         run: node scripts/check-ayah-alternates.mjs
+
+      - name: Check editable lesson examples
+        run: node scripts/check-lesson-examples.mjs

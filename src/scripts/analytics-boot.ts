@@ -56,11 +56,27 @@ function decoratePricingCtas(): void {
   });
 }
 
+function measureLessonTry(): void {
+  const panel = document.querySelector<HTMLElement>('[data-lesson-try]');
+  const link = panel?.querySelector('a');
+  if (!panel || !link) return;
+  const props = { lesson: location.pathname, variant: panel.dataset.lessonTry };
+  link.addEventListener('click', () => track('lesson_try_clicked', props));
+  if (!('IntersectionObserver' in window)) return;
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry.intersectionRatio < 0.5) return;
+    observer.disconnect();
+    track('lesson_try_viewed', props);
+  }, { threshold: 0.5 });
+  observer.observe(panel);
+}
+
 async function boot(): Promise<void> {
   const ph = await initAnalytics();
   if (!ph) return;
   decorateStoreLinks();
   decoratePricingCtas();
+  measureLessonTry();
 }
 
 boot();

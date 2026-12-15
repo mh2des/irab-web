@@ -8,18 +8,19 @@
  * with one action: the analyzer on the home page, which is what the copy
  * points to.
  */
-interface Props { lang?: 'ar' | 'en' }
-const { lang = 'ar' } = Astro.props;
+interface Props { lang?: 'ar' | 'en'; example?: string }
+const { lang = 'ar', example } = Astro.props;
 const en = lang === 'en';
-const href = en ? '/en#demo' : '/#demo';
-const cta = en ? 'Open the analyzer' : 'افتح المحلّل';
+// Only authored examples enter the URL. The analyzer leaves submission to the reader.
+const href = (en ? '/en' : '/') + (example ? '?s=' + encodeURIComponent(example) : '') + '#demo';
+const cta = en ? 'Open the analyzer' : example ? 'جرّب المثال' : 'افتح المحلّل';
 const pen = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
 const arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>';
 ---
-<aside class="ls-try" data-reveal>
+<aside class="ls-try" data-lesson-try={example ? 'example' : 'blank'} data-reveal>
   <span class="ls-try-mark" aria-hidden="true"><Fragment set:html={pen} /></span>
   <div class="ls-try-text">
-    <p class="ls-try-t"><slot name="title" /></p>
+    <p class="ls-try-t">{example ? <span lang="ar" dir="rtl">{example}</span> : <slot name="title" />}</p>
     <p class="ls-try-b"><slot /></p>
   </div>
   <a class="ls-try-go" href={href}><span>{cta}</span><Fragment set:html={arrow} /></a>
