@@ -60,6 +60,8 @@ export function loadTopics(): Promise<Topic[]> {
         const x = d.data() ?? {};
         return { id: d.id, name: String(x.name ?? d.id), level: Number(x.level ?? 1), order: Number(x.order ?? 0), sentenceCount: Number(x.sentenceCount ?? 0) };
       })
+      // This picker loads sentences. The catalog also includes question-only topics.
+      .filter((topic: Topic) => topic.sentenceCount > 0)
       .sort((a: Topic, b: Topic) => a.level - b.level || a.order - b.order);
   })();
   topicsPromise.catch(() => { topicsPromise = null; });
